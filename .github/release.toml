@@ -1,0 +1,5 @@
+# What molvis-plugins-official publishes: the flat plugin assets on the GitHub
+# Release that jsDelivr serves. molcrafts-ci check-workflows holds the
+# workflows to it and `molci audit` holds the GitHub settings to it.
+
+[github-release]

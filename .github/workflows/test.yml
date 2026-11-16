@@ -2,22 +2,28 @@ name: test
 
 # Two tiers (`test / context` decides; see "CI and release" in README.md):
 #
-#   fast  a feature-branch push to MolCrafts: test / unit.
-#   full  every push to a fork (proven before its pull request), dev, master
-#         and master on MolCrafts, pull requests, tags and dispatches:
+#   fast  a feature-branch push to MolCrafts: test / guards, test / typecheck,
+#         test / unit, test / workflows.
+#   full  every push to a fork (proven before its pull request), dev and
+#         master on MolCrafts, pull requests, tags and dispatches:
 #         + test / bundle.
-on:
+#
+# `test / result` is the one check branch rules require.
+'on':
   push:
-    branches: ["**"]
+    branches:
+    - '**'
   pull_request:
-    branches: [dev, master]
-  workflow_dispatch:
+    branches:
+    - dev
+    - master
+  workflow_dispatch: null
 
 permissions:
   contents: read
 
 # One group per file, workflow, event and ref; only a feature ref cancels its
-# superseded runs.
+# superseded runs. The canonical block: actions/check-workflows.
 concurrency:
   group: test-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ !contains(fromJSON('["refs/heads/dev","refs/heads/master"]'), github.ref) && !startsWith(github.ref, 'refs/tags/') }}
@@ -25,17 +31,38 @@ concurrency:
 jobs:
   # Where this run happens, decided once: MolCrafts/molcrafts-ci/actions/ci-context.
   context:
-    name: test / context
+    permissions:
+      contents: read
+    name: test
+    uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+
+  # Manifest/package.json versions, molvis floors, OFFICIAL_PLUGINS roster,
+  # and ruff over the Python the Pyodide kernel runs. Nothing installs.
+  guards:
+    name: test / guards
+    needs: context
+    if: needs.context.outputs.skip-pr != 'true'
     runs-on: ubuntu-latest
-    outputs:
-      tier: ${{ steps.context.outputs.tier }}
-      upstream: ${{ steps.context.outputs.upstream }}
-      integration: ${{ steps.context.outputs.integration }}
-      skip-pr: ${{ steps.context.outputs.skip-pr }}
-      publish: ${{ steps.context.outputs.publish }}
     steps:
-      - id: context
-        uses: MolCrafts/molcrafts-ci/actions/ci-context@master
+      - uses: actions/checkout@v7
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+        with:
+          install: "false"
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - run: uv tool install ruff
+      - run: npm run check:manifests
+      - run: npm run check:official-plugins
+      - run: npm run lint:py
+
+  typecheck:
+    name: test / typecheck
+    needs: context
+    if: needs.context.outputs.skip-pr != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - run: npm run typecheck
 
   # rstest for every plugin and the meta package, plus the kernel's pytest.
   unit:
@@ -45,8 +72,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@master
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@master
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
       - run: uv pip install --system pytest
       - run: npm test
 
@@ -59,7 +86,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@master
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@master
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
       - run: npm run build
       - run: npm run verify:bundle
+
+  # The workflows against the CI scheme: MolCrafts/molcrafts-ci/actions/check-workflows.
+  workflow-policy:
+    name: test / workflows
+    needs: context
+    if: needs.context.outputs.skip-pr != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: MolCrafts/molcrafts-ci/actions/check-workflows@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+
+  result:
+    name: test / result
+    needs: [context, guards, typecheck, unit, bundle, workflow-policy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job succeeded or was skipped
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: echo "$RESULTS" | jq -e 'all(.[]; . == "success" or . == "skipped")'
