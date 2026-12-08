@@ -5,7 +5,7 @@
      OUTSIDE these markers and are preserved across re-runs. -->
 
 _Generated 2026-08-06 by /mol:map; brought up to date by hand 2026-12-08
-(MolVis 0.4 + playground workbench)._
+(MolVis 0.4 + playground-based Python console)._
 
 ## Inventory (monorepo)
 
@@ -53,13 +53,18 @@ of its own workspace list.
 - `tests/` — 5 unit tests over generate / schedule / unit systems
 
 **`plugins/pyodide-molpy` — `…-pyodide-molpy` (v0.3.0)**
-- `src/index.tsx` — plugin module: bottom panel `python` rendering the playground `Workbench` in `PlaygroundProvider`, cache `settings`; `SessionHolder` opens one session on first panel mount
-- `src/session.ts` — `PythonSession`: IndexedDB files (`molvis-pyodide-molpy`) + `Autosave`, `SettingsStore` over plugin storage, playground `Kernel`, `RpcRouter` with `molvis.` mounted
+- `src/index.tsx` — plugin module: bottom panel `python` rendering `PythonConsole`, Settings section `python` (requirements), cache `history`; the session is built on first panel render
+- `src/console.tsx` — `PythonConsole`: transcript, prompt (`CodeEditor` with run/history/interrupt keys), floating Interrupt/Restart/Clear
+- `src/session.ts` — `PythonSession`: playground `Kernel`, `Repl`, `ReplHistory`, `RpcRouter` with `molvis.` mounted
+- `src/repl.ts` — `Repl`: submitted inputs and their outputs (playground `reduceOutputs`), `input()` answers
+- `src/history.ts` — `ReplHistory`: Up/Down walk with the draft kept, saved in plugin storage
+- `src/continuation.ts` — `continuation(code)`: run or continue on Enter, decided on the text
+- `src/requirements.ts` — `Requirements`: kernel requirements in plugin storage, defaults until set
 - `src/molvis_dispatch.ts` — `MolvisDispatch`: `molvis.<method>` → MolVis `RPCRouter.execute`
 - `src/kernel_worker_source.ts` — `KernelWorkerSource`: blob module worker importing `kernel-worker.js` by absolute URL
 - `src/kernel_worker.ts` — the worker entry (`@molcrafts/playground-runtime/worker`), built to `dist/kernel-worker.js`
-- `src/startup.ts` — `MOLVIS_STARTUP` (connects molvis-python in process); `src/example.ts` — `molvis.ipynb`
-- `tests/` — `kernel_worker_source.test.ts`, `molvis_dispatch.test.ts`. No Python, no pytest.
+- `src/startup.ts` — `MOLVIS_STARTUP` (imports `mp`, `mv`; connects molvis-python in process)
+- `tests/` — continuation, history, repl, requirements, kernel worker source, molvis dispatch. No Python, no pytest.
 
 ### Public surface
 
@@ -77,8 +82,8 @@ of its own workspace list.
 - **lammps-input-generator** — `registerLammpsEqInput(api)` + default module; cache `draft`,
   dialog `wizard`, command `open-wizard` (toolbar order 40), RPC `generate`
   (`{config} → {script}`). Storage key `lammps-input-config-v3`.
-- **pyodide-molpy** — default module only; bottom panel `python` ("Python", `defaultSize` 0.45;
-  the host lists it in the command palette as "Panel: Python"), cache `settings`. No mode, no
+- **pyodide-molpy** — default module only; bottom panel `python` ("Python", `defaultSize` 0.35;
+  the host lists it in the command palette as "Panel: Python"), Settings section `python`, cache `history`. No mode, no
   commands, no dialogs, no RPC methods. Python side: `mv.Stage()` is the page's viewer
   (`mv.Stage.from_inprocess` over `rpc.call("molvis." + method, params)`).
 
@@ -96,10 +101,10 @@ of its own workspace list.
   interfaces, no classes; `normalizeConfig(raw): … | null` (null-on-bad-input, not throws); React
   state in `WizardDialog` persisted to `api.storage` under a versioned key. Styling through
   Fluent `makeStyles` + `tokens` (`ui/form.tsx` field wrappers).
-- **pyodide-molpy** — classes for stateful runtime (`PythonSession`, `SessionHolder`,
-  `KernelWorkerSource`, `MolvisDispatch`); `PythonSession.open(context)` is the one async
-  constructor; no module-level singleton (the session lives in the plugin instance and is
-  disposed on deactivate); IndexedDB failures disable saving instead of stopping the plugin.
+- **pyodide-molpy** — classes for stateful runtime (`PythonSession`, `Repl`, `ReplHistory`,
+  `Requirements`, `KernelWorkerSource`, `MolvisDispatch`); one pure function (`continuation`);
+  no module-level singleton (the session lives in the plugin instance and is disposed on
+  deactivate); corrupt plugin storage reads as defaults instead of stopping the plugin.
 
 ### Layer roles
 
@@ -112,9 +117,10 @@ of its own workspace list.
   (geometry lives in molrs).
 - **lammps-input-generator** — `index.tsx` Entry; `model/*`, `generate/generate.ts` Model
   (unit-tested); `ui/**` UI; `commands/*/register.tsx`, `version.ts` Host contract.
-- **pyodide-molpy** — `index.tsx` Entry + UI; `session.ts` runtime; `molvis_dispatch.ts`,
-  `kernel_worker_source.ts` Host contract (unit-tested); `kernel_worker.ts` second Entry
-  (worker bundle); `startup.ts`, `example.ts` data.
+- **pyodide-molpy** — `index.tsx` Entry + settings UI; `console.tsx` UI; `session.ts` runtime;
+  `repl.ts`, `history.ts`, `continuation.ts`, `requirements.ts` Model (unit-tested);
+  `molvis_dispatch.ts`, `kernel_worker_source.ts` Host contract (unit-tested);
+  `kernel_worker.ts` second Entry (worker bundle); `startup.ts` data.
 
 ### Cross-cutting
 

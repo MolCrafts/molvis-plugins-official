@@ -106,11 +106,11 @@ plan (`/mol:spec`) → implement (`/mol:impl` / `/mol:debug`) → review
 - **Git tags** match the meta version (`v0.7.0`) for jsDelivr pins.
 - **No lockfile** — `package-lock.json` is gitignored.
 - **`dist/` is not committed** — gitignored, built by CI, uploaded to the GitHub Release jsDelivr serves.
-- **No Python in this repo, nothing vendored.** pyodide-molpy is the MolCrafts
-  playground workbench (`@molcrafts/playground-runtime` /
-  `playground-notebook` 0.1.0). Python packages come from PyPI through the
-  workbench requirements (default `molcrafts-molvis>=0.4,<0.5`, which brings
-  molpy and molrs; editable in Settings → Kernel). No wheels, no `src/py`,
+- **No Python in this repo, nothing vendored.** pyodide-molpy is an IPython-style
+  console on the MolCrafts playground packages (`@molcrafts/playground-runtime`
+  / `playground-notebook` 0.1.0). Python packages come from PyPI through the
+  console's requirements (default `molcrafts-molvis>=0.4,<0.5`, which brings
+  molpy and molrs; editable in the MolVis Settings section Python). No wheels, no `src/py`,
   no ruff / pytest.
 - **The kernel worker ships beside `plugin.js`.** `kernelWorker` in the
   build config emits `dist/kernel-worker.js`; the plugin starts it as a

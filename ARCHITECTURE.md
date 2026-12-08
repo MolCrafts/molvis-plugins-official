@@ -4,7 +4,7 @@
 
 ```
 plugins/                     # independent packages (npm workspaces)
-  pyodide-molpy/             # playground workbench + kernel worker
+  pyodide-molpy/             # Python console + kernel worker
   lammps-input-generator/
   alchemist/
   carbon-tube-builder/
@@ -54,12 +54,16 @@ starts the worker as a same-origin blob module that imports
 jsDelivr sends. Pyodide itself comes from jsDelivr (the playground default),
 and the page must be cross-origin isolated, which MolVis is.
 
-pyodide-molpy is the MolCrafts playground workbench
-(`@molcrafts/playground-runtime` / `@molcrafts/playground-notebook` 0.1.0)
-in one bottom panel. `PythonSession` (`src/session.ts`) owns the files
-(IndexedDB `molvis-pyodide-molpy`, autosaved), the settings (plugin storage),
-the playground `Kernel` and a playground `RpcRouter` with the MolVis
-`RPCRouter` mounted under `molvis.` (`src/molvis_dispatch.ts`). The startup
+pyodide-molpy is an IPython-style console in one bottom panel, built from
+the MolCrafts playground packages (`@molcrafts/playground-runtime` for the
+kernel, `@molcrafts/playground-notebook` for the code editor and output
+rendering, 0.1.0). `PythonSession` (`src/session.ts`) owns the playground
+`Kernel`, the transcript (`Repl`, `src/repl.ts`), the input history
+(`ReplHistory`, plugin storage) and a playground `RpcRouter` with the MolVis
+`RPCRouter` mounted under `molvis.` (`src/molvis_dispatch.ts`). Whether Enter
+runs or continues an input is decided on the text alone, as IPython's
+terminal does (`continuation`, `src/continuation.ts`). The requirements live
+in plugin storage and are edited in a MolVis Settings section. The startup
 script (`src/startup.ts`) connects molvis-python with
 `mv.Stage.from_inprocess(...)`. No Python lives in this repo: packages come
 from PyPI through the kernel requirements, default
@@ -137,7 +141,7 @@ wrong, not a reason to add a browser driver.
 
 ## OOP
 
-- **Classes**: `MolvisPlugin` subclasses (default export), modifiers, modes, `PythonSession`, `KernelWorkerSource`, `MolvisDispatch`, game engines
+- **Classes**: `MolvisPlugin` subclasses (default export), modifiers, modes, `PythonSession`, `Repl`, `ReplHistory`, `Requirements`, `KernelWorkerSource`, `MolvisDispatch`, game engines
 - **Functions**: `register*(api)`, pure generators
 
 ## Versioning

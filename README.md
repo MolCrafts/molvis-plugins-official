@@ -5,7 +5,7 @@
 
 molvis-plugins-official is the collection of page plugins that MolCrafts
 maintains for [MolVis](https://github.com/MolCrafts/molvis): a carbon nanotube
-builder, a LAMMPS input generator, a Python notebook that runs in the browser
+builder, a LAMMPS input generator, a Python console that runs in the browser
 and a merge game. Each plugin
 is a TypeScript package written against the plugin SDK
 `@molcrafts/molvis-plugin` and built to a single ES module, which MolVis loads
@@ -133,21 +133,21 @@ export function registerCarbonTubeBuilder(api: PluginAPI): void {
   - Output: dump, restart and `write_data`
   - RPC method `generate`: a configuration in, the script text out
 - `pyodide-molpy`: Python in the browser
-  - The workbench of the MolCrafts playground in the bottom panel **Python**,
-    listed in the command palette as **Panel: Python**; the theme follows
-    MolVis
+  - An IPython-style console in the bottom panel **Python**, listed in the
+    command palette as **Panel: Python**: Enter runs a complete input and
+    indents an incomplete one, Shift+Enter runs as is, Up and Down walk the
+    history (kept across reloads), Tab completes, Shift+Tab shows help,
+    Ctrl+C interrupts, Ctrl+L clears; `input()` is answered in place
   - Pyodide kernel in a Web Worker (`kernel-worker.js`, shipped next to
     `plugin.js`); nothing starts before the panel first opens; Pyodide from
     jsDelivr; the page must be cross-origin isolated, as MolVis is
   - Packages installed from PyPI by the kernel requirements, by default
     `molcrafts-molvis>=0.4,<0.5`, which brings molpy and molrs; edited in
-    **Settings → Kernel** of the workbench
-  - Control of the viewer from Python: `mv.Stage()` in a cell is the viewer on
-    the page, each call answered in process by the MolVis RPC catalog; the
-    cell magic `%%mv.demo`
-  - Files kept in the browser (IndexedDB) and saved automatically; the
-    notebook `molvis.ipynb` written into an empty workspace
-  - Workbench settings listed as a clearable cache
+    the MolVis **Settings** section **Python**
+  - Control of the viewer from Python: `mv` (molvis) and `mp` (molpy) are
+    imported, `mv.Stage()` is the viewer on the page, each call answered in
+    process by the MolVis RPC catalog; the cell magic `%%mv.demo`
+  - Input history listed as a clearable cache
 - `alchemist`: a merge game
   - Canvas game in a host dialog: atoms dropped into a chamber merge into the
     next of eleven elements, from hydrogen to gold
