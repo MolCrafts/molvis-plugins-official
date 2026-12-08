@@ -4,5 +4,5 @@
   "version": "0.3.0",
   "molvis": "^0.4.0",
   "entry": "dist/plugin.js",
-  "description": "The MolCrafts playground workbench in MolVis: Python notebooks in the browser (Pyodide, molpy) that drive the viewer"
+  "description": "An IPython console under the viewer: Python in the browser (Pyodide, molpy) that drives it"
 }

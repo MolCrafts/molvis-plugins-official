@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "description": "MolVis plugin: the MolCrafts playground workbench (Pyodide, molpy) driving the viewer",
+  "description": "MolVis plugin: an IPython console (Pyodide, molpy) under the viewer, driving it",
   "license": "BSD-3-Clause",
   "scripts": {
     "build": "tsc --noEmit && rsbuild build",
@@ -20,7 +20,6 @@
     "react-dom": "^19.2.8"
   },
   "dependencies": {
-    "@fluentui/react-icons": "^2.0.347",
     "@molcrafts/playground-notebook": "0.1.0",
     "@molcrafts/playground-runtime": "0.1.0"
   },
