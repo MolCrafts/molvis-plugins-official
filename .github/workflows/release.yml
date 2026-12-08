@@ -35,12 +35,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
-      - run: uv tool install ruff && uv pip install --system pytest
+      # Includes verify:bundle, which fails if plugin.js, or kernel-worker.js
+      # where the build config has `kernelWorker`, is missing or imports anything.
       - run: npm run check
 
       # The host resolves a *flat* Release layout, so each package's dist/ is
       # copied top-level-only and its manifest entry loses the `dist/` prefix.
+      # That carries kernel-worker.js next to plugin.js for the collection
+      # (meta) and pyodide-molpy: the plugin loads it relative to its entry.
       # Sourcemaps and .DS_Store must not ship.
       - name: Stage flat release assets
         run: |

@@ -3,6 +3,58 @@
 Captured decisions (newest first). Prefer superseding stale bullets over
 append-only history.
 
+## 2026-12-08 — MolVis 0.4 + playground workbench
+
+Supersedes the 0.2.0 / JupyterLite / micropip entries below.
+
+- **Host SDK is MolVis 0.4**: root pins `@molcrafts/molvis-plugin` / `core` /
+  `stage` `0.4.0` and `@fluentui/react-components` `9.75.3` (none of the
+  MolVis 0.4 packages is on npm yet). Every manifest states
+  `"molvis": "^0.4.0"`. MolVis 0.4 refuses a plugin whose range's minimum is
+  on another interface line (0.x: minor is the line), so `>=0.2.0` is
+  refused. The radix / lucide / tailwind / cva / clsx devDeps and the
+  `@molcrafts/molrs` peer are gone.
+- **Controls are Fluent UI**, a host module externalized like React. The
+  SDK's `/ui` subpath and tokens are gone. lammps-input-generator: `ui/form.tsx`
+  field wrappers, `WizardDialog` with a vertical `TabList`, molplot
+  `ScheduleLineChart` on a light theme, `ui-conformance.json` (molcrafts-ui
+  checker, run from a molcrafts-ui checkout; private dev tool).
+  carbon-tube-builder: Fluent form + the SDK's `stageEditMolecule` (local
+  `edit_stamp.ts` copy deleted). alchemist keeps its own game CSS.
+- **Versions**: collection 0.7.0, alchemist 0.3.0, carbon-tube-builder 0.2.0,
+  lammps-input-generator 0.2.0, pyodide-molpy 0.3.0.
+- **pyodide-molpy rewritten** on `@molcrafts/playground-runtime` /
+  `playground-notebook` 0.1.0 (MolCrafts/molcrafts-playground, not on npm
+  yet): one bottom panel "Python" with the playground `Workbench`
+  (`themeControls={false}`). `PythonSession` owns IndexedDB files
+  (`molvis-pyodide-molpy`, autosave), settings in plugin storage, the
+  playground `Kernel` (requirements default `molcrafts-molvis>=0.4,<0.5`),
+  the startup script (`mv.Stage.from_inprocess` + `mv.load_ipython_extension`)
+  and an `RpcRouter` with the MolVis `RPCRouter` under `molvis.`
+  (`MolvisDispatch`). Example `molvis.ipynb` seeds an empty workspace.
+  Gone: JupyterLite, Lumino, xterm, Monaco, Shiki, the mode, console panel,
+  script dialog, editor settings, RPC `kernelStatus` / `runScript`,
+  `src/kernel`, `src/py` and its pytest/ruff, `cdn.ts` /
+  `MICROPIP_REQUIREMENTS`, every `pack:*` script, `molvis-src`,
+  `runtime-wheels/`. No Python remains in the repo.
+- **Kernel worker**: build option `kernelRuntime` → `kernelWorker`; entries
+  `plugin` (+ `kernel-worker`), `[name].js`; JS `worker` / `url` parsing off;
+  no `output.copy`, `_pypi` stub, json5/tailwind aliases or UI dedupe.
+  `KernelWorkerSource` starts `kernel-worker.js` as a same-origin blob module
+  worker that imports its absolute URL (CORS on the plugin host; jsDelivr
+  sends it). Pyodide from jsDelivr; the page must be cross-origin isolated.
+- **Guards**: `verify:bundle` parses `plugin.js` (+ `kernel-worker.js`) with
+  `vm.SourceTextModule` and fails on any import. `check` = manifests →
+  official-plugins → typecheck → test → build → verify:bundle. `lint:py`,
+  `test:py`, `pack:*` removed; CI drops ruff/pytest. `tsconfig.base.json`
+  gains `allowImportingTsExtensions`.
+- **Collection test** activates all four children (pyodide starts nothing on
+  activate, so its exemption is gone) and asserts distinct ids on the one
+  shared API — two children registering command `open` broke the collection.
+- **Ordering**: CI and release cannot pass until molvis 0.4 (SDK/core/stage)
+  and the playground packages are on npm; release also follows
+  `molcrafts-molvis` 0.4 on PyPI.
+
 ## 2026-08-17 — host SDK from npm 0.2.0
 
 - Root pins `@molcrafts/molvis-plugin` / `core` / `stage` at `0.2.0` from

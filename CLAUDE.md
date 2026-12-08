@@ -32,8 +32,9 @@ mol_project:
 Official MolVis **page plugin collection**: npm workspaces under `plugins/*`
 (LAMMPS Input Generator, Alchemist, Pyodide·molpy, Carbon Tube Builder) plus a
 root **meta** package that activates every child under one host plugin id. The
-host SDK `@molcrafts/molvis-plugin` is the published 0.2.0 package (same
-for core/stage). Packages ship as GitHub Release assets served over jsDelivr.
+host SDK is MolVis 0.4 (`@molcrafts/molvis-plugin` / `core` / `stage` 0.4.0);
+controls come from `@fluentui/react-components`, a host module. Packages ship
+as GitHub Release assets served over jsDelivr.
 
 ## Where things live
 
@@ -42,7 +43,7 @@ for core/stage). Packages ship as GitHub Release assets served over jsDelivr.
 | Meta package | repo root — `src/`, `molvis.plugin.json` |
 | Child plugins | `plugins/<name>/` |
 | Shared build recipe | `rsbuild.plugin-shared.ts`, `tsconfig.base.json` |
-| Host SDK | `@molcrafts/molvis-plugin` (npm 0.2.0) |
+| Host SDK | `@molcrafts/molvis-plugin` / `core` / `stage` 0.4.0, Fluent UI 9.75.3 |
 | Tests | `plugins/*/tests/`, colocated `*.test.ts` |
 | Public overview | `ARCHITECTURE.md` |
 | Blueprint (modules, surface, layers) | `.claude/notes/architecture.md` |
@@ -63,7 +64,7 @@ names an exception via `/mol:note`.
 - **No factory functions** as the primary constructor story.
 - **No god context bags** — pass the fields a call needs.
 - **No all-in-one façades** — composition is the caller's job.
-- **Never bundle host peers** — react, react-dom, molvis-core, molrs, molplot.
+- **Never bundle host peers** — react, react-dom, Fluent UI, molvis-core (and its molrs), molvis-stage, molplot.
 - **Never reimplement host chrome** when `api.dialogs` / `api.panels` exist.
 - **Tests mirror source**, single-function, one module → its own tests only.
 
@@ -75,9 +76,10 @@ plan (`/mol:spec`) → implement (`/mol:impl` / `/mol:debug`) → review
 ## What must never change casually
 
 - Plugin ids (`com.molcrafts.*`) and public RPC method names
-- Peer externalization of React / molvis-core / molrs / molplot
+- Peer externalization of React / Fluent UI / molvis-core / molvis-stage / molplot
 - The `dist/plugin.js` name and layout jsDelivr install strings resolve to
-- Manifest `entry` / `molvis` semver floor without a deliberate host bump
+  (and `dist/kernel-worker.js` beside it, which pyodide-molpy loads)
+- Manifest `entry` / `molvis` range without a deliberate host bump
 
 <!-- mol:bootstrap:managed end -->
 
@@ -86,15 +88,35 @@ plan (`/mol:spec`) → implement (`/mol:impl` / `/mol:debug`) → review
 ## Plugin-specific invariants
 
 - **Meta activate** registers every child unconditionally — never hide one behind an `api.dialogs && api.panels` probe (silent missing UI).
-- **Host SDK from npm** — `@molcrafts/molvis-plugin` / `core` / `stage` at
-  `0.2.0`. A sibling `../molvis` checkout is optional (editable Python for
-  the kernel via `molvis-src`).
+- **Host SDK is MolVis 0.4** — `@molcrafts/molvis-plugin` / `core` / `stage`
+  `0.4.0` (not yet on npm, so `npm install` and CI cannot resolve them
+  until they are published). Every manifest states `"molvis": "^0.4.0"`. On 0.x the
+  minor is the interface line, and MolVis refuses a plugin whose range's
+  minimum is on another line, so `>=0.2.0` is refused. Moving to another
+  line is a deliberate bump of every manifest.
+- **Controls are Fluent UI** — `@fluentui/react-components` 9.75.3, a host
+  module externalized like React. The SDK's old `/ui` subpath, its tokens
+  and radix / lucide / tailwind / cva / clsx are gone; alchemist keeps its
+  own game CSS. lammps-input-generator carries `ui-conformance.json`,
+  checked from a molcrafts-ui checkout with
+  `node ../molcrafts-ui/packages/conformance/src/cli.mjs ui-conformance.json`
+  (a private dev tool, never an npm package).
 - **Meta version** is plain semver. `minor` used to mean plugin count, which made removing a plugin a version *decrease*; that rule and its script are gone. `check:official-plugins` still asserts `OFFICIAL_PLUGINS` matches `plugins/*`.
 - **Child versions** are independent. `check:manifests` asserts each manifest matches its own `package.json`, and that the collection's `molvis` floor is not below any child's — it embeds their code.
-- **Git tags** match the meta version (`v0.5.0`) for jsDelivr pins.
+- **Git tags** match the meta version (`v0.7.0`) for jsDelivr pins.
 - **No lockfile** — `package-lock.json` is gitignored.
 - **`dist/` is not committed** — gitignored, built by CI, uploaded to the GitHub Release jsDelivr serves.
-- **No committed wheels.** molrs / molpy / mollog / molcfg are pinned PyPI packages in `MICROPIP_REQUIREMENTS`. Local molvis is an **editable tree**: symlink `molvis-src` → `../molvis/python/src/molvis`, kernel fetches `*.py` onto sys.path. Wheel pack is the Release fallback only. The old committed `wheels/` is still gone.
+- **No Python in this repo, nothing vendored.** pyodide-molpy is the MolCrafts
+  playground workbench (`@molcrafts/playground-runtime` /
+  `playground-notebook` 0.1.0). Python packages come from PyPI through the
+  workbench requirements (default `molcrafts-molvis>=0.4,<0.5`, which brings
+  molpy and molrs; editable in Settings → Kernel). No wheels, no `src/py`,
+  no ruff / pytest.
+- **The kernel worker ships beside `plugin.js`.** `kernelWorker` in the
+  build config emits `dist/kernel-worker.js`; the plugin starts it as a
+  same-origin blob module worker importing its absolute URL (CORS on the
+  plugin host; jsDelivr sends it). `verify:bundle` fails if either file
+  imports anything — MolVis loads a plugin from a blob URL.
 - **Never dual-load** Vega/molplot or a second React tree, in tests or builds.
 - **No `scripts/` directory.** Guards are `package.json` one-liners wired into CI and pre-commit; build steps belong to the build config; release packaging belongs to the release workflow.
 - **No E2E.** Host-shell flows are proven with `fakePluginAPI` from

@@ -31,8 +31,9 @@ Plugin identifiers and RPC method names are kept unchanged between releases.
 
 The collection is installed by naming this repository to MolVis.
 `MolCrafts/molvis-plugins-official` selects the latest release, and a tag
-pins one, as in `MolCrafts/molvis-plugins-official@v0.6.0`. The manifest
-declares MolVis 0.2.0 or later.
+pins one, as in `MolCrafts/molvis-plugins-official@v0.7.0`. The manifest
+declares MolVis `^0.4.0`. On 0.x the minor version is the interface line, and
+MolVis refuses a plugin whose range starts on another line.
 
 | Host | Where the source is given |
 | --- | --- |
@@ -46,11 +47,13 @@ because the member's commands and panels would then be registered twice.
 
 ## Building from source
 
-Node.js 22 with npm is required, and Python 3 with `pip`, `pytest` and `ruff`
-for the Python side of the notebook plugin. The build of `pyodide-molpy` packs
-a `molcrafts-molvis` wheel for the kernel: from a
-[MolVis](https://github.com/MolCrafts/molvis) checkout placed next to this
-repository when there is one, otherwise from PyPI.
+Node.js 22 with npm is required; the repository contains no Python. The host
+SDK `@molcrafts/molvis-plugin`, `@molcrafts/molvis-core` and
+`@molcrafts/molvis-stage` 0.4.0, and the MolCrafts playground packages
+`@molcrafts/playground-runtime` and `@molcrafts/playground-notebook` 0.1.0
+([molcrafts-playground](https://github.com/MolCrafts/molcrafts-playground)),
+are not yet published to npm; until they are, `npm install` cannot resolve
+them.
 
 ```bash
 git clone https://github.com/MolCrafts/molvis-plugins-official.git
@@ -61,11 +64,12 @@ npm test
 npm run build
 ```
 
-`npm test` runs the rstest suite of every plugin and of the collection, and the
-pytest suite of the notebook plugin. `npm run build` builds every plugin and
-then the collection, each into its own `dist` directory. `npm run check` runs
-the manifest and roster guards, the type check, `ruff`, the tests, the build
-and a check of the built bundles; the pre-commit hook runs the same command.
+`npm test` runs the rstest suite of every plugin and of the collection.
+`npm run build` builds every plugin and then the collection, each into its own
+`dist` directory. `npm run check` runs the manifest and roster guards, the type
+check, the tests, the build and `verify:bundle`, which fails if a built
+`plugin.js` or `kernel-worker.js` imports anything (MolVis loads a plugin from a
+blob URL, where no import resolves); the pre-commit hook runs the same command.
 `npm run dev` rebuilds the collection on change and serves the repository root
 at `http://127.0.0.1:4173/`, which is entered in MolVis as a plugin source;
 `PORT` selects another port.
@@ -73,14 +77,14 @@ at `http://127.0.0.1:4173/`, which is entered in MolVis as a plugin source;
 Pushes and pull requests run `.github/workflows/test.yml`. Pushing a tag `v*`
 runs `.github/workflows/release.yml`, which builds the packages and uploads
 the collection to a GitHub Release as flat files: `plugin.js`, its manifest
-and the files of the Python kernel.
+and `kernel-worker.js`, the Web Worker of the Python kernel.
 
 ## Example
 
 The collection is given to a host as a plugin source. In VS Code:
 
 ```jsonc
-"molvis.plugins": ["MolCrafts/molvis-plugins-official@v0.6.0"]
+"molvis.plugins": ["MolCrafts/molvis-plugins-official@v0.7.0"]
 ```
 
 In Python:
@@ -113,10 +117,12 @@ export function registerCarbonTubeBuilder(api: PluginAPI): void {
   - Parameters: chiral indices (n, m), number of cells, C–C bond length,
     vacuum, periodicity along the tube axis
   - Construction by the `CarbonTubeBuilder` of the molrs WebAssembly kernels
-  - Placement of the built tube by clicking in the 3D canvas
+  - Placement of the built tube by clicking in the 3D canvas, through the
+    stamp tool of the Edit mode (`stageEditMolecule`)
 - `lammps-input-generator`: LAMMPS input scripts for minimisation and
   equilibration
-  - Dialog **LAMMPS Template**, opened from the toolbar
+  - Dialog **LAMMPS Template**, opened from the toolbar, with its sections in
+    a vertical tab list
   - Unit styles: `real`, `metal`, `lj`, `si`, `cgs`, `electron`, `micro`,
     `nano`, each with the default timestep and neighbor skin of LAMMPS
   - Force-field commands from presets or as free lines; neighbor-list settings
@@ -127,22 +133,21 @@ export function registerCarbonTubeBuilder(api: PluginAPI): void {
   - Output: dump, restart and `write_data`
   - RPC method `generate`: a configuration in, the script text out
 - `pyodide-molpy`: Python in the browser
-  - JupyterLite `pyodide-kernel` hosted in the page, started on first use;
-    molrs, molpy and the MolVis Python package installed with micropip
-  - Interaction mode **Python** with a notebook: code cells edited in Monaco,
-    run, run all, stop, insert and delete; text, PNG and JPEG output; kernel
-    status; import and export of `.ipynb`
-  - Notebooks `quickstart.ipynb` and `caffeine.ipynb`, and the command
-    **IPython: Demo** that resets the notebook to the demo
-  - Bottom panel **Console** with the kernel log
-  - Script library in the dialog **Python script**, run from Python by name
-  - Control of the viewer from Python through the JSON-RPC interface of
-    MolVis, in process
-  - Editor settings page; notebook, scripts and settings listed as clearable
-    caches
-  - RPC methods `kernelStatus` and `runScript`
-  - In local development, the Python sources of a sibling MolVis checkout in
-    place of the installed package
+  - The workbench of the MolCrafts playground in the bottom panel **Python**,
+    listed in the command palette as **Panel: Python**; the theme follows
+    MolVis
+  - Pyodide kernel in a Web Worker (`kernel-worker.js`, shipped next to
+    `plugin.js`); nothing starts before the panel first opens; Pyodide from
+    jsDelivr; the page must be cross-origin isolated, as MolVis is
+  - Packages installed from PyPI by the kernel requirements, by default
+    `molcrafts-molvis>=0.4,<0.5`, which brings molpy and molrs; edited in
+    **Settings → Kernel** of the workbench
+  - Control of the viewer from Python: `mv.Stage()` in a cell is the viewer on
+    the page, each call answered in process by the MolVis RPC catalog; the
+    cell magic `%%mv.demo`
+  - Files kept in the browser (IndexedDB) and saved automatically; the
+    notebook `molvis.ipynb` written into an empty workspace
+  - Workbench settings listed as a clearable cache
 - `alchemist`: a merge game
   - Canvas game in a host dialog: atoms dropped into a chamber merge into the
     next of eleven elements, from hydrogen to gold
@@ -151,7 +156,7 @@ export function registerCarbonTubeBuilder(api: PluginAPI): void {
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the layout of the collection, the shared
-  build recipe, the Python kernel assets, testing and versioning
+  build recipe, the kernel worker, testing and versioning
 - [Page plugins](https://docs.molcrafts.org/molvis/development/plugins/) in
   the MolVis manual: the plugin interface, the manifest and installation
 - [molvis-plugin-template](https://github.com/MolCrafts/molvis-plugin-template):

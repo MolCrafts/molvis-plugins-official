@@ -9,6 +9,10 @@ name: test
 #         + test / bundle.
 #
 # `test / result` is the one check branch rules require.
+#
+# Every job that installs resolves @molcrafts/molvis-plugin/-core/-stage 0.4.0
+# and @molcrafts/playground-runtime/-notebook 0.1.0 from npm, so those jobs
+# cannot pass until the packages are published.
 'on':
   push:
     branches:
@@ -36,8 +40,8 @@ jobs:
     name: test
     uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@f545bed45f7b6314d81b926fdb7e819f040eeafd
 
-  # Manifest/package.json versions, molvis floors, OFFICIAL_PLUGINS roster,
-  # and ruff over the Python the Pyodide kernel runs. Nothing installs.
+  # Manifest/package.json versions, molvis floors, OFFICIAL_PLUGINS roster.
+  # Nothing installs.
   guards:
     name: test / guards
     needs: context
@@ -48,11 +52,8 @@ jobs:
       - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
         with:
           install: "false"
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
-      - run: uv tool install ruff
       - run: npm run check:manifests
       - run: npm run check:official-plugins
-      - run: npm run lint:py
 
   typecheck:
     name: test / typecheck
@@ -64,7 +65,7 @@ jobs:
       - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
       - run: npm run typecheck
 
-  # rstest for every plugin and the meta package, plus the kernel's pytest.
+  # rstest for every plugin and the meta package.
   unit:
     name: test / unit
     needs: context
@@ -73,12 +74,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
-      - run: uv pip install --system pytest
       - run: npm test
 
-  # The Release assets: every plugin.js parses, and the Pyodide plugin ships
-  # its kernel runtime and wheels.
+  # The Release assets: every plugin.js, and the kernel-worker.js beside it
+  # where the build config has `kernelWorker`, exists and imports nothing.
   bundle:
     name: test / bundle
     needs: context
@@ -87,7 +86,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
       - run: npm run build
       - run: npm run verify:bundle
 
