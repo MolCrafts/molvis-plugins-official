@@ -1,11 +1,9 @@
 {
   "name": "@molcrafts/molvis-plugin-carbon-tube-builder",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "sideEffects": [
-    "*.css"
-  ],
+  "sideEffects": false,
   "description": "MolVis Edit panel plugin for building carbon nanotubes",
   "license": "BSD-3-Clause",
   "scripts": {
@@ -15,13 +13,14 @@
     "check": "npm run typecheck && npm run test && npm run build"
   },
   "peerDependencies": {
-    "@molcrafts/molrs": ">=0.13.0",
-    "@molcrafts/molvis-core": ">=0.2.0",
-    "@molcrafts/molvis-plugin": ">=0.2.0",
+    "@fluentui/react-components": "^9.75.3",
+    "@molcrafts/molvis-core": "^0.4.0",
+    "@molcrafts/molvis-plugin": "^0.4.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@fluentui/react-components": "9.75.3",
     "@rsbuild/core": "^2.1.9",
     "@rsbuild/plugin-react": "^2.1.0",
     "@rstest/core": "^0.11.5",
