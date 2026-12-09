@@ -1,10 +1,26 @@
+import {
+  Caption1,
+  makeStyles,
+  Switch,
+  Text,
+  tokens,
+} from "@fluentui/react-components";
 import { defaultMinimize } from "../../model/defaults";
 import type { MinimizeConfig } from "../../model/types";
-import { css } from "../styles";
-import { Select, SelectItem } from "../Select";
-import { Checkbox } from "@molcrafts/molvis-plugin/ui";
+import { ChoiceField, IntField, NumberField, optionalNumber, useFormStyles } from "../form";
 
 const MIN_STYLES = ["cg", "hftn", "sd", "quickmin", "fire"];
+const NORMS = ["two", "max", "inf"];
+const FIRE_INTEGRATORS = ["eulerimplicit", "verlet", "leapfrog"];
+
+const useStyles = makeStyles({
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(5, minmax(88px, 1fr))",
+    gap: tokens.spacingHorizontalS,
+  },
+  tmax: { maxWidth: "160px" },
+});
 
 export function MinimizeStep({
   value,
@@ -13,82 +29,99 @@ export function MinimizeStep({
   value: MinimizeConfig | null;
   onChange: (next: MinimizeConfig | null) => void;
 }) {
+  const styles = useStyles();
+  const form = useFormStyles();
   const enabled = value != null;
   const m = value ?? defaultMinimize();
 
   return (
-    <div>
-      <label style={css.checkRow}>
-        <Checkbox checked={enabled} onCheckedChange={(checked) => onChange(checked === true ? defaultMinimize() : null)} />
-        Run energy minimization before equilibration
-      </label>
+    <div className={form.stack}>
+      <Switch
+        label="Run energy minimization before equilibration"
+        checked={enabled}
+        onChange={(_, data) => onChange(data.checked ? defaultMinimize() : null)}
+      />
       {enabled && (
         <>
-          <p style={css.hint}>
-            Emits <code>min_style</code> + <code>minimize</code> before eq
-            stages.
-          </p>
-          <div style={css.minimizeGrid}>
-            <label style={css.field}>
-              <span style={css.label}>min_style</span>
-              <Select value={m.minStyle} onValueChange={(minStyle) => onChange({ ...m, minStyle })} ariaLabel="Minimize style">
-                {MIN_STYLES.map((style) => <SelectItem key={style} value={style}>{style}</SelectItem>)}
-              </Select>
-            </label>
-            <label style={css.field}>
-              <span style={css.label}>etol</span>
-              <input
-                style={css.input}
-                type="number"
-                step="any"
-                value={m.etol}
-                onChange={(e) => onChange({ ...m, etol: Number(e.target.value) })}
-              />
-            </label>
-            <label style={css.field}>
-              <span style={css.label}>ftol</span>
-              <input
-                style={css.input}
-                type="number"
-                step="any"
-                value={m.ftol}
-                onChange={(e) => onChange({ ...m, ftol: Number(e.target.value) })}
-              />
-            </label>
-            <label style={css.field}>
-              <span style={css.label}>maxiter</span>
-              <input
-                style={css.input}
-                type="number"
-                value={m.maxiter}
-                onChange={(e) =>
-                  onChange({ ...m, maxiter: Number(e.target.value) })
-                }
-              />
-            </label>
-            <label style={css.field}>
-              <span style={css.label}>maxeval</span>
-              <input
-                style={css.input}
-                type="number"
-                value={m.maxeval}
-                onChange={(e) =>
-                  onChange({ ...m, maxeval: Number(e.target.value) })
-                }
-              />
-            </label>
+          <Caption1 className={form.hint}>
+            Emits <Text font="monospace" size={200}>min_style</Text> +{" "}
+            <Text font="monospace" size={200}>minimize</Text> before eq stages.
+          </Caption1>
+          <div className={styles.grid}>
+            <ChoiceField
+              label="min_style"
+              value={m.minStyle}
+              options={MIN_STYLES}
+              onChange={(minStyle) => onChange({ ...m, minStyle })}
+            />
+            <NumberField
+              label="etol"
+              value={m.etol}
+              onChange={(raw) => onChange({ ...m, etol: Number(raw) })}
+            />
+            <NumberField
+              label="ftol"
+              value={m.ftol}
+              onChange={(raw) => onChange({ ...m, ftol: Number(raw) })}
+            />
+            <IntField
+              label="maxiter"
+              value={m.maxiter}
+              onChange={(maxiter) => onChange({ ...m, maxiter })}
+            />
+            <IntField
+              label="maxeval"
+              value={m.maxeval}
+              onChange={(maxeval) => onChange({ ...m, maxeval })}
+            />
           </div>
           {m.minStyle !== "hftn" ? (
-            <div style={css.detailPanel}>
-              <span style={css.label}>Style parameters (min_modify)</span>
-              <div style={css.grid3}>
-                <label style={css.field}><span style={css.label}>dmax</span><input style={css.input} type="number" step="any" placeholder="LAMMPS default" value={m.dmax ?? ""} onChange={(e) => onChange({ ...m, dmax: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>
-                <label style={css.field}><span style={css.label}>Force norm</span><Select value={m.norm ?? "two"} onValueChange={(norm) => onChange({ ...m, norm: norm as MinimizeConfig["norm"] })} ariaLabel="Minimize force norm">{["two", "max", "inf"].map((norm) => <SelectItem key={norm} value={norm}>{norm}</SelectItem>)}</Select></label>
-                {m.minStyle === "fire" ? <label style={css.field}><span style={css.label}>Integrator</span><Select value={m.fireIntegrator ?? "eulerimplicit"} onValueChange={(fireIntegrator) => onChange({ ...m, fireIntegrator: fireIntegrator as MinimizeConfig["fireIntegrator"] })} ariaLabel="FIRE integrator">{["eulerimplicit", "verlet", "leapfrog"].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</Select></label> : <div />}
+            <div className={form.detailPanel}>
+              <Caption1 className={form.hint}>Style parameters (min_modify)</Caption1>
+              <div className={form.grid3}>
+                <NumberField
+                  label="dmax"
+                  placeholder="LAMMPS default"
+                  value={m.dmax ?? ""}
+                  onChange={(raw) => onChange({ ...m, dmax: optionalNumber(raw) })}
+                />
+                <ChoiceField
+                  label="Force norm"
+                  value={m.norm ?? "two"}
+                  options={NORMS}
+                  onChange={(norm) =>
+                    onChange({ ...m, norm: norm as MinimizeConfig["norm"] })
+                  }
+                />
+                {m.minStyle === "fire" ? (
+                  <ChoiceField
+                    label="Integrator"
+                    value={m.fireIntegrator ?? "eulerimplicit"}
+                    options={FIRE_INTEGRATORS}
+                    onChange={(fireIntegrator) =>
+                      onChange({
+                        ...m,
+                        fireIntegrator: fireIntegrator as MinimizeConfig["fireIntegrator"],
+                      })
+                    }
+                  />
+                ) : (
+                  <div />
+                )}
               </div>
-              {m.minStyle === "fire" ? <label style={{ ...css.field, maxWidth: 160 }}><span style={css.label}>Maximum adaptive timestep (tmax)</span><input style={css.input} type="number" step="any" placeholder="10" value={m.fireTmax ?? ""} onChange={(e) => onChange({ ...m, fireTmax: e.target.value === "" ? undefined : Number(e.target.value) })} /></label> : null}
+              {m.minStyle === "fire" ? (
+                <NumberField
+                  label="Maximum adaptive timestep (tmax)"
+                  className={styles.tmax}
+                  placeholder="10"
+                  value={m.fireTmax ?? ""}
+                  onChange={(raw) => onChange({ ...m, fireTmax: optionalNumber(raw) })}
+                />
+              ) : null}
             </div>
-          ) : <p style={css.hint}>HFTN is not affected by min_modify.</p>}
+          ) : (
+            <Caption1 className={form.hint}>HFTN is not affected by min_modify.</Caption1>
+          )}
         </>
       )}
     </div>

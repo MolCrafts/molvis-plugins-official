@@ -1,23 +1,7 @@
 import { fakePluginAPI, mapStorage } from "@molcrafts/molvis-plugin/testing";
-import type { MolvisPluginModule } from "@molcrafts/molvis-plugin";
 import { describe, expect, it } from "@rstest/core";
-import alchemistPlugin from "../plugins/alchemist/src/index";
-import carbonTubePlugin from "../plugins/carbon-tube-builder/src/index";
-import lammpsPlugin from "../plugins/lammps-input-generator/src/index";
-import pyodidePlugin from "../plugins/pyodide-molpy/src/index";
+import { CHILDREN } from "./index";
 import { OFFICIAL_PLUGINS } from "./version";
-
-/**
- * Activating pyodide loads `@jupyterlite/pyodide-kernel` on purpose.
- * Importing it must not: that module needs the rsbuild `_pypi` substitution,
- * which rstest does not apply. The kernel import is dynamic, inside the
- * first notebook or script action.
- */
-const TESTABLE_CHILDREN: readonly MolvisPluginModule[] = [
-  lammpsPlugin,
-  carbonTubePlugin,
-  alchemistPlugin,
-];
 
 /** Records which PluginAPI domains a plugin actually touched. */
 function recordingApi() {
@@ -33,7 +17,7 @@ function recordingApi() {
     commands: { register: mark("commands") },
     dialogs: { register: mark("dialogs") },
     panels: { register: mark("panels") },
-    overlays: { add: mark("overlays") },
+    overlays: { add: mark("overlays"), registerType: mark("overlays") },
     settings: { registerSection: mark("settings") },
     caches: { register: mark("caches") },
     rpc: { registerMethod: mark("rpc") },
@@ -42,20 +26,14 @@ function recordingApi() {
 }
 
 describe("official children", () => {
-  it("imports the python plugin without starting the kernel runtime", () => {
-    expect(pyodidePlugin.id).toBe("com.molcrafts.pyodide-molpy");
-  });
-
-  it("covers every plugin on the roster except activating the kernel", () => {
-    // Activating pyodide pulls the runtime. The other children are activated
-    // below. A new plugin must be added to one of those two groups.
-    expect(TESTABLE_CHILDREN.length + 1).toBe(OFFICIAL_PLUGINS.length);
+  it("activates every plugin on the roster", () => {
+    expect(CHILDREN.map((child) => child.id).length).toBe(OFFICIAL_PLUGINS.length);
   });
 
   it("each child registers at least one contribution", () => {
     // Per child, not in aggregate: a total can stay non-zero while one child
     // silently registers nothing.
-    for (const child of TESTABLE_CHILDREN) {
+    for (const child of CHILDREN) {
       const { api, touched } = recordingApi();
       child.activate(api);
       expect(touched.size, `${child.id} registered nothing`).toBeGreaterThan(0);
@@ -63,17 +41,44 @@ describe("official children", () => {
   });
 
   it("each child can be deactivated without throwing", () => {
-    // The collection tore down only alchemist for a while, so pyodide's
-    // kernel singleton kept a reference to a dead app across reactivation.
-    for (const child of TESTABLE_CHILDREN) {
+    // The collection tore down only alchemist for a while, so the others
+    // kept references to a dead app across reactivation.
+    for (const child of CHILDREN) {
       const { api } = recordingApi();
       child.activate(api);
       expect(() => child.deactivate?.(api), `${child.id}`).not.toThrow();
     }
   });
 
+  it("children register distinct ids under the collection's one plugin id", () => {
+    // The collection activates every child on one API, so two children that
+    // pick the same command or dialog id collide and the whole collection
+    // fails to load ("Command '…open' is already registered").
+    const seen: string[] = [];
+    const record = (domain: string) => (id: unknown) => {
+      const name = typeof id === "string" ? id : (id as { id?: string } | null)?.id;
+      if (name) seen.push(`${domain}:${name}`);
+    };
+    const api = fakePluginAPI({
+      storage: mapStorage(),
+      modifiers: { register: record("modifiers") },
+      modes: { register: record("modes"), registerToolsPanel: () => {} },
+      analysis: { register: record("analysis") },
+      overlays: { add: () => {}, registerType: record("overlays") },
+      commands: { register: record("commands") },
+      dialogs: { register: record("dialogs") },
+      panels: { register: record("panels") },
+      settings: { registerSection: record("settings") },
+      caches: { register: record("caches") },
+      rpc: { registerMethod: record("rpc") },
+    });
+    for (const child of CHILDREN) child.activate(api);
+    const repeated = seen.filter((name, i) => seen.indexOf(name) !== i);
+    expect(repeated).toEqual([]);
+  });
+
   it("each child declares a distinct plugin id", () => {
-    const ids = TESTABLE_CHILDREN.map((c) => c.id);
+    const ids = CHILDREN.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 });

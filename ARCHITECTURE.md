@@ -4,7 +4,7 @@
 
 ```
 plugins/                     # independent packages (npm workspaces)
-  pyodide-molpy/             # HostKernel + notebook UI
+  pyodide-molpy/             # Python console + kernel worker
   lammps-input-generator/
   alchemist/
   carbon-tube-builder/
@@ -13,7 +13,8 @@ molvis.plugin.json
 rsbuild.plugin-shared.ts     # one build recipe for all packages
 ```
 
-**Collection** (`src/`) source-imports children and builds one `dist/plugin.js`.
+**Collection** (`src/`) source-imports children and builds one `dist/plugin.js`
+(plus the pyodide kernel's `dist/kernel-worker.js`).
 Hosts install either the collection or a single child from GitHub Releases.
 
 ## Build (only two user commands)
@@ -23,44 +24,59 @@ Hosts install either the collection or a single child from GitHub Releases.
 | `npm run dev` | watch + CORS HTTP → `http://127.0.0.1:4173/` |
 | `npm run build` | production `dist/` for children + collection |
 
-No `build:meta`, no post-build shell copies.
+No `build:meta`, no post-build shell copies. Each package builds to one ES
+module (`dist/plugin.js`, entry `plugin`, filename `[name].js`). The playground
+packages ship TypeScript source with `.ts` import suffixes, so
+`tsconfig.base.json` sets `allowImportingTsExtensions`.
 
-### Kernel runtime assets (pyodide)
+### Kernel worker (pyodide)
 
-Owned by **rsbuild**, flag `kernelRuntime: true` in:
+Owned by **rsbuild**, option `kernelWorker` (path of the worker source) in:
 
-- `plugins/pyodide-molpy/rsbuild.config.ts`
-- root `rsbuild.config.ts` (collection embeds HostKernel)
+- `plugins/pyodide-molpy/rsbuild.config.ts` (`./src/kernel_worker.ts`)
+- root `rsbuild.config.ts` (the collection embeds pyodide-molpy)
 
-That sets `output.copy` from `@jupyterlite/pyodide-kernel` → flat next to `plugin.js`:
+That adds a second entry, so each of those packages builds two flat files:
 
 ```
 dist/
   plugin.js
-  comlink.worker.js | coincident.worker.js
-  all.json
-  piplite-*.whl …
+  kernel-worker.js     # imports @molcrafts/playground-runtime/worker
 ```
 
-Runtime resolution: `runtime_assets.ts` (base URL from host
-`__MOLVIS_PLUGIN_ENTRY__`, cross-origin workers via blob). Upstream
-`_pypi.js` is stubbed so binary wheels are not treated as JS modules.
+MolVis imports `plugin.js` from a blob URL, so neither file may import
+anything (`verify:bundle` parses both and fails on any import specifier), and
+`new URL(file, import.meta.url)` cannot find a sibling file: JS `worker` and
+`url` parsing are off. `KernelWorkerSource` (`src/kernel_worker_source.ts`)
+starts the worker as a same-origin blob module that imports
+`kernel-worker.js` by absolute URL, resolved against the host-provided
+`__MOLVIS_PLUGIN_ENTRY__`; the import needs CORS on the plugin host, which
+jsDelivr sends. Pyodide itself comes from jsDelivr (the playground default),
+and the page must be cross-origin isolated, which MolVis is.
 
-`molpy` and `molvis` are pinned PyPI packages in `MICROPIP_REQUIREMENTS`
-(`src/cdn.ts`), installed by micropip alongside numpy/molrs/mollog/molcfg.
-They used to ship as wheels committed under `plugins/pyodide-molpy/wheels/`
-and built by a script from sibling checkouts — but that directory was never
-tracked (a fresh clone could not build), the molpy wheel duplicated the PyPI
-release exactly, and CI had no molpy checkout to rebuild from, so a stale
-wheel could not be detected. Note the ordering consequence: the plugin
-release must follow the `molcrafts-molvis` PyPI release it pins.
+pyodide-molpy is an IPython-style console in one bottom panel, built from
+the MolCrafts playground packages (`@molcrafts/playground-runtime` for the
+kernel, `@molcrafts/playground-notebook` for the code editor and output
+rendering, 0.1.0). `PythonSession` (`src/session.ts`) owns the playground
+`Kernel`, the transcript (`Repl`, `src/repl.ts`), the input history
+(`ReplHistory`, plugin storage) and a playground `RpcRouter` with the MolVis
+`RPCRouter` mounted under `molvis.` (`src/molvis_dispatch.ts`). Whether Enter
+runs or continues an input is decided on the text alone, as IPython's
+terminal does (`continuation`, `src/continuation.ts`). The requirements live
+in plugin storage and are edited in a MolVis Settings section. The startup
+script (`src/startup.ts`) connects molvis-python with
+`mv.Stage.from_inprocess(...)`. No Python lives in this repo: packages come
+from PyPI through the kernel requirements, default
+`molcrafts-molvis>=0.4,<0.5` (which brings molpy and molrs). Ordering
+consequence: the plugin release must follow the `molcrafts-molvis` PyPI
+release on the same interface line.
 
 ## Public SDK
 
 ```ts
 import { MolvisPlugin } from "@molcrafts/molvis-plugin";
 import { pluginExternals } from "@molcrafts/molvis-plugin/externals";
-import { Button } from "@molcrafts/molvis-plugin/ui";
+import { Button } from "@fluentui/react-components";
 
 export default class Plugin extends MolvisPlugin {
   readonly id = "com.example.mine";
@@ -76,31 +92,37 @@ register a local kind, pass a menu `label`, and implement
 save and reload. `BaseModifier`, `nextModifierId`, and `readNumber` are
 imported from `@molcrafts/molvis-plugin`. Placing a built molecule on
 the Edit stamp tool is `stageEditMolecule(app, frame)` from that same
-package (carbon-tube-builder keeps a local copy of that call until the
-published SDK re-exports it).
+package (carbon-tube-builder uses it).
 
 Root `package.json` pins `@molcrafts/molvis-plugin` / `core` / `stage` at
-`0.2.0` from npm. A sibling molvis checkout is optional (kernel Python
-editable install only).
+`0.4.0` and `@fluentui/react-components` at `9.75.3` (the SDK packages are
+not yet on npm). Every manifest states `"molvis": "^0.4.0"`: on 0.x the minor
+is the interface line, and MolVis refuses a plugin whose range's minimum is
+on another line.
+
+Controls are Fluent UI (`@fluentui/react-components`), a host module
+externalized like React. The SDK no longer has a `/ui` subpath or tokens.
+lammps-input-generator is checked against the molcrafts-ui conformance rules
+(`ui-conformance.json`, run from a molcrafts-ui checkout with
+`node ../molcrafts-ui/packages/conformance/src/cli.mjs ui-conformance.json`;
+a private dev tool, not an npm package). alchemist keeps its own game CSS.
 
 Scaffold: [molvis-plugin-template](https://github.com/MolCrafts/molvis-plugin-template).
 
 `pluginExternals` is the whole externals list — never retype it, and never
-add a package to a local externals map instead. It includes
-`@molcrafts/molvis-plugin` itself: the SDK is a host module, so a plugin that
-bundles it ships a private copy of the shadcn primitives plus their Radix /
-`clsx` / `tailwind-merge` tree. That is measurable — a plugin that imported
-`@radix-ui/react-select` directly instead of the SDK's `Select` built to
-160 KB, against 7.4 KB for one that did not. Two such plugins installed
-separately also give the host two Radix trees, which `resolve.dedupe` cannot
-prevent because it only dedupes *within* a bundle.
+add a package to a local externals map instead. It includes React, Fluent UI,
+`@molcrafts/molvis-core/molrs`, `@molcrafts/molvis-stage`, `@molcrafts/molplot`
+and `@molcrafts/molvis-plugin` itself. A plugin that bundles any of them ships
+a private copy, and two such plugins give the host two React or Fluent trees,
+which `resolve.dedupe` cannot prevent because it only dedupes *within* a
+bundle.
 
 ## Testing
 
 Unit only, `rstest` in a node environment, one lane:
 
 ```bash
-npm test        # every plugin's tests + the python bridge tests
+npm test        # every plugin's tests + the collection's
 ```
 
 There is no e2e. The Alchemist Playwright suite was removed: it gated both
@@ -110,14 +132,16 @@ not publish. Several of its assertions also targeted selectors present in zero
 source files, so they could not fail. What it meant to prove is covered by
 `src/index.test.ts` through `fakePluginAPI`, which is built from the real
 `PluginAPI` type and therefore turns a new domain into a compile error rather
-than a silent pass.
+than a silent pass. That test activates all four children and asserts they
+register distinct ids on the one shared API (two children registering a
+command `open` once broke the whole collection).
 
 Host-shell behaviour that a unit test cannot reach is a signal that the seam is
 wrong, not a reason to add a browser driver.
 
 ## OOP
 
-- **Classes**: `MolvisPlugin` subclasses (default export), modifiers, modes, `HostKernel`, game engines
+- **Classes**: `MolvisPlugin` subclasses (default export), modifiers, modes, `PythonSession`, `Repl`, `ReplHistory`, `Requirements`, `KernelWorkerSource`, `MolvisDispatch`, game engines
 - **Functions**: `register*(api)`, pure generators
 
 ## Versioning

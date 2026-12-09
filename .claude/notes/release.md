@@ -19,7 +19,7 @@ Child package versions stay **independent**.
 
 - **No `package-lock.json`** (gitignored).
 - **`dist/` is required** for jsDelivr; CI fails if stale; artifacts uploaded.
-- Prefer **git tag = meta version** (`v0.5.0`).
+- Prefer **git tag = meta version** (`v0.7.0`).
 
 ## Steps
 
@@ -30,8 +30,17 @@ Child package versions stay **independent**.
    (`check:official-plugins` asserts the roster matches `plugins/*`).
 3. `npm run check`
 4. `git tag vX.Y.Z && git push origin <branch> --tags` — the workflow builds,
-   flattens and uploads the assets. `dist/` is **not** committed.
+   flattens and uploads the assets (`plugin.js`, `molvis.plugin.json` and,
+   for the collection and pyodide-molpy, `kernel-worker.js`). `dist/` is
+   **not** committed.
 5. Refresh README install pin examples if the tag changed.
 
-**Ordering:** `MICROPIP_REQUIREMENTS` pins `molcrafts-molvis==X`, so that
-version must be on PyPI **before** this repo is tagged.
+**Ordering:** the collection can be released only after these are published:
+
+- MolVis 0.4 on npm — `@molcrafts/molvis-plugin`, `@molcrafts/molvis-core`,
+  `@molcrafts/molvis-stage` (`npm install` and CI resolve them from the
+  registry);
+- `molcrafts-molvis` 0.4 on PyPI — the workbench's default kernel requirement
+  is `molcrafts-molvis>=0.4,<0.5`;
+- `@molcrafts/playground-runtime` and `@molcrafts/playground-notebook` on npm
+  (from MolCrafts/molcrafts-playground).

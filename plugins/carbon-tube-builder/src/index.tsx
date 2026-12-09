@@ -1,126 +1,125 @@
-import { CarbonTubeBuilder } from "@molcrafts/molvis-core/molrs";
-import { useState } from "react";
-
+import {
+  Button,
+  Checkbox,
+  Field,
+  makeStyles,
+  SpinButton,
+  type SpinButtonOnChangeData,
+  Text,
+  tokens,
+} from "@fluentui/react-components";
+import { CarbonTubeBuilder, TubeExtent } from "@molcrafts/molvis-core/molrs";
 import {
   MolvisPlugin,
   type Molvis,
   type PluginAPI,
+  stageEditMolecule,
 } from "@molcrafts/molvis-plugin";
-import { Button, Checkbox } from "@molcrafts/molvis-plugin/ui";
-import "./styles.css";
-import { stageEditMolecule } from "./edit_stamp";
+import { type FormEvent, useState } from "react";
+
 import { PLUGIN_ID, PLUGIN_NAME, PLUGIN_VERSION } from "./version";
 
-function numberValue(event: React.ChangeEvent<HTMLInputElement>): number {
-  return event.currentTarget.valueAsNumber;
+const useStyles = makeStyles({
+  form: { display: "grid", rowGap: tokens.spacingVerticalM },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    columnGap: tokens.spacingHorizontalM,
+    rowGap: tokens.spacingVerticalS,
+  },
+  wide: { gridColumn: "1 / -1" },
+  status: { minHeight: tokens.lineHeightBase200, color: tokens.colorNeutralForeground3 },
+  failed: { color: tokens.colorPaletteRedForeground1 },
+});
+
+/** The SpinButton's number: `value` while stepping, the typed text otherwise. */
+function spinValue(data: SpinButtonOnChangeData, current: number): number {
+  const next = data.value ?? Number(data.displayValue);
+  return Number.isFinite(next) ? next : current;
+}
+
+interface NumberFieldProps {
+  readonly label: string;
+  readonly value: number;
+  readonly min: number;
+  readonly step: number;
+  readonly onChange: (value: number) => void;
+  readonly className?: string;
+}
+
+function NumberField({ label, value, min, step, onChange, className }: NumberFieldProps) {
+  return (
+    <Field label={label} size="small" className={className}>
+      <SpinButton
+        appearance="underline"
+        size="small"
+        min={min}
+        step={step}
+        value={value}
+        onChange={(_, data) => onChange(spinValue(data, value))}
+      />
+    </Field>
+  );
 }
 
 const CarbonTubePanel: React.FC<{ app: Molvis | null }> = ({ app }) => {
+  const styles = useStyles();
   const [n, setN] = useState(6);
   const [m, setM] = useState(0);
   const [cells, setCells] = useState(2);
   const [bondLength, setBondLength] = useState(1.42);
   const [vacuum, setVacuum] = useState(10);
   const [periodic, setPeriodic] = useState(false);
-  const [message, setMessage] = useState(
-    "Build a tube, then click the 3D canvas to place it.",
-  );
+  const [message, setMessage] = useState("Build a tube, then click the 3D canvas to place it.");
   const [failed, setFailed] = useState(false);
 
-  const build = (event: React.FormEvent) => {
+  const build = (event: FormEvent) => {
     event.preventDefault();
     if (!app) return;
-
+    const builder = new CarbonTubeBuilder(n, m);
     try {
-      const builder = new CarbonTubeBuilder(n, m);
-      builder.setCells(cells);
+      builder.setExtent(TubeExtent.cells(cells));
       builder.setBondLength(bondLength);
       builder.setPeriodic(periodic);
       builder.setVacuum(vacuum);
-      const frame = builder.build();
-      builder.free();
-      stageEditMolecule(app, frame);
+      stageEditMolecule(app, builder.build());
       setFailed(false);
       setMessage("Tube ready — click the 3D canvas to place copies.");
     } catch (error) {
       setFailed(true);
       setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      builder.free();
     }
   };
 
   return (
-    <form className="carbon-tube-builder" onSubmit={build}>
-      <div className="carbon-tube-builder__grid">
-        <label>
-          <span>n</span>
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={n}
-            onChange={(event) => setN(numberValue(event))}
-          />
-        </label>
-        <label>
-          <span>m</span>
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={m}
-            onChange={(event) => setM(numberValue(event))}
-          />
-        </label>
-        <label>
-          <span>Cells</span>
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={cells}
-            onChange={(event) => setCells(numberValue(event))}
-          />
-        </label>
-        <label>
-          <span>Bond Å</span>
-          <input
-            type="number"
-            min={0.1}
-            step={0.01}
-            value={bondLength}
-            onChange={(event) => setBondLength(numberValue(event))}
-          />
-        </label>
-        <label className="carbon-tube-builder__wide">
-          <span>Vacuum Å</span>
-          <input
-            type="number"
-            min={0}
-            step={0.5}
-            value={vacuum}
-            onChange={(event) => setVacuum(numberValue(event))}
-          />
-        </label>
-      </div>
-
-      <label className="carbon-tube-builder__check">
-        <Checkbox
-          checked={periodic}
-          onCheckedChange={(value) => setPeriodic(value === true)}
+    <form className={styles.form} onSubmit={build}>
+      <div className={styles.grid}>
+        <NumberField label="n" value={n} min={0} step={1} onChange={setN} />
+        <NumberField label="m" value={m} min={0} step={1} onChange={setM} />
+        <NumberField label="Cells" value={cells} min={1} step={1} onChange={setCells} />
+        <NumberField label="Bond (Å)" value={bondLength} min={0.1} step={0.01} onChange={setBondLength} />
+        <NumberField
+          label="Vacuum (Å)"
+          value={vacuum}
+          min={0}
+          step={0.5}
+          onChange={setVacuum}
+          className={styles.wide}
         />
-        <span>Periodic along tube axis</span>
-      </label>
-
-      <Button type="submit" size="sm" disabled={!app}>
-        Build &amp; place
+      </div>
+      <Checkbox
+        label="Periodic along the tube axis"
+        checked={periodic}
+        onChange={(_, data) => setPeriodic(data.checked === true)}
+      />
+      <Button type="submit" appearance="primary" size="small" disabled={!app}>
+        Build and place
       </Button>
-      <p
-        className="carbon-tube-builder__status"
-        data-error={failed || undefined}
-        aria-live="polite"
-      >
+      <Text size={200} aria-live="polite" className={failed ? styles.failed : styles.status}>
         {message}
-      </p>
+      </Text>
     </form>
   );
 };

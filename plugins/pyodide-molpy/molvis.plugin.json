@@ -1,8 +1,8 @@
 {
   "id": "com.molcrafts.pyodide-molpy",
   "name": "Pyodide",
-  "version": "0.2.1",
-  "molvis": ">=0.2.0",
+  "version": "0.3.0",
+  "molvis": "^0.4.0",
   "entry": "dist/plugin.js",
-  "description": "Browser Python (Pyodide) with molpy: notebook cells, script editor, console"
+  "description": "An IPython console under the viewer: Python in the browser (Pyodide, molpy) that drives it"
 }

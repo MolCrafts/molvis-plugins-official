@@ -20,11 +20,8 @@ import { PLUGIN_ID, PLUGIN_VERSION } from "./version";
 /**
  * The children, in activate order. Deactivate walks it in reverse.
  *
- * Holding them in one list is what keeps activate and deactivate symmetric:
- * this used to call four `register*()` functions and then tear down only
- * alchemist, so `pyodide-molpy`'s `getKernel().setApp(null)` never ran and a
- * module-level kernel singleton kept a reference to a dead app across
- * deactivate/reactivate.
+ * Holding them in one list keeps activate and deactivate symmetric: every
+ * child that activates is also deactivated.
  */
 const CHILDREN: readonly MolvisPluginModule[] = [
   lammpsPlugin,
