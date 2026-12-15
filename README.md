@@ -52,16 +52,17 @@ SDK `@molcrafts/molvis-plugin`, `@molcrafts/molvis-core` and
 `@molcrafts/molvis-stage` 0.4.0, and the MolCrafts playground packages
 `@molcrafts/playground-runtime` and `@molcrafts/playground-notebook` 0.1.0
 ([molcrafts-playground](https://github.com/MolCrafts/molcrafts-playground)),
-are not yet published to npm; until they are, `npm install` cannot resolve
-them.
+are required. For development, build the MolVis packages in a sibling
+`molvis` checkout and install the Playground workspace dependencies in
+`molcrafts-playground`. Use both checkouts directly until the packages
+are available on npm.
 
 ```bash
 git clone https://github.com/MolCrafts/molvis-plugins-official.git
 cd molvis-plugins-official
-npm install
-npm run typecheck
-npm test
-npm run build
+npm install --no-save ../molvis/core ../molvis/stage ../molvis/plugin \
+  ../molcrafts-playground/packages/runtime ../molcrafts-playground/packages/notebook
+npm run check
 ```
 
 `npm test` runs the rstest suite of every plugin and of the collection.
