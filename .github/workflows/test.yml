@@ -1,18 +1,7 @@
 name: test
 
-# Two tiers (`test / context` decides):
-#
-#   fast  a feature-branch push to MolCrafts: test / guards, test / typecheck,
-#         test / unit, test / workflows.
-#   full  every push to a fork (proven before its pull request), dev and
-#         master on MolCrafts, pull requests, tags and dispatches:
-#         + test / bundle.
-#
-# `test / result` is the one check branch rules require.
-#
-# Every job that installs resolves @molcrafts/molvis-plugin/-core/-stage 0.4.0
-# and @molcrafts/playground-runtime/-notebook 0.1.0 from npm, so those jobs
-# cannot pass until the packages are published.
+# Build the development SDK once for all plugin checks. The release
+# workflow still installs from npm before building distribution assets.
 'on':
   push:
     branches:
@@ -55,39 +44,38 @@ jobs:
       - run: npm run check:manifests
       - run: npm run check:official-plugins
 
-  typecheck:
-    name: test / typecheck
+  plugins:
+    name: test / plugins
     needs: context
     if: needs.context.outputs.skip-pr != 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
-      - run: npm run typecheck
-
-  # rstest for every plugin and the meta package.
-  unit:
-    name: test / unit
-    needs: context
-    if: needs.context.outputs.skip-pr != 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
-      - run: npm test
-
-  # The Release assets: every plugin.js, and the kernel-worker.js beside it
-  # where the build config has `kernelWorker`, exists and imports nothing.
-  bundle:
-    name: test / bundle
-    needs: context
-    if: needs.context.outputs.skip-pr != 'true' && needs.context.outputs.tier == 'full'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
-      - run: npm run build
-      - run: npm run verify:bundle
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: MolCrafts/molvis
+          ref: dev
+          persist-credentials: false
+      - uses: ./.github/actions/setup-source
+      - run: npm run build:packages
+      - uses: actions/checkout@v7.0.1
+        with:
+          path: consumer
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: MolCrafts/molcrafts-playground
+          ref: dev
+          path: playground
+          persist-credentials: false
+      - run: npm ci
+        working-directory: playground
+      - name: Install the matching SDK and notebook packages
+        working-directory: consumer
+        run: |
+          npm install --no-save ../core ../stage ../plugin \
+            ../playground/packages/runtime ../playground/packages/notebook
+      - run: npm run check
+        working-directory: consumer
 
   # The workflows against the CI scheme: MolCrafts/molcrafts-ci/actions/check-workflows.
   workflow-policy:
@@ -103,7 +91,7 @@ jobs:
 
   result:
     name: test / result
-    needs: [context, guards, typecheck, unit, bundle, workflow-policy]
+    needs: [context, guards, plugins, workflow-policy]
     if: always()
     runs-on: ubuntu-latest
     steps:
