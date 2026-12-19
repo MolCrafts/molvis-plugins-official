@@ -1,15 +1,64 @@
-import { LineChart, type SeriesPoint } from "@molcrafts/molplot";
-import { useEffect, useRef } from "react";
+import {
+  makeStyles,
+  mergeClasses,
+  tokens,
+} from "@fluentui/react-components";
+import {
+  CHART_PALETTE,
+  type ChartTheme,
+  LineChart,
+  type SeriesPoint,
+} from "@molcrafts/molplot";
+import { useEffect, useRef, useState } from "react";
 import {
   lerpSchedule,
   tempPointsToSchedulePoints,
 } from "../model/schedule";
 import type { SchedulePoint, TempControlPoint } from "../model/types";
-import { css } from "./styles";
 
 const TWEEN_MS = 420;
 const CURSOR_SERIES = "cursor";
 const T_SERIES = "T";
+/** Playhead series: the preset's red, distinct from the schedule's blue. */
+const CURSOR_COLOR = CHART_PALETTE[3];
+
+const useStyles = makeStyles({
+  // The chart is a fixed light publication surface (molplot "light" ink), so
+  // its axes, grid and labels read the same in both host themes.
+  host: {
+    width: "100%",
+    height: "170px",
+    marginTop: tokens.spacingVerticalS,
+    boxSizing: "border-box",
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralForegroundStaticInverted,
+    fontFamily: tokens.fontFamilyBase,
+    opacity: 0,
+    transform: "translateY(6px)",
+    transitionProperty: "opacity, transform, box-shadow",
+    transitionDuration: tokens.durationSlower,
+    transitionTimingFunction: tokens.curveEasyEase,
+    "@media (prefers-reduced-motion: reduce)": {
+      transitionProperty: "none",
+    },
+  },
+  shown: { opacity: 1, transform: "none" },
+  playing: {
+    boxShadow: `0 0 0 ${tokens.strokeWidthThick} ${tokens.colorPaletteRedBorder2}`,
+  },
+});
+
+/** Draws ticks, titles and legend in the host's font, not the preset's serif. */
+class ScheduleLineChart extends LineChart {
+  protected override buildSpec(
+    theme: ChartTheme,
+    size: { width: number; height: number },
+  ) {
+    const family = getComputedStyle(this.container).fontFamily;
+    return super.buildSpec({ ...theme, font: { ...theme.font, family } }, size);
+  }
+}
 
 function easeOutCubic(t: number): number {
   return 1 - (1 - t) ** 3;
@@ -30,11 +79,14 @@ export function TempScheduleChart({
   /** Bump to replay the walk-along animation. */
   playToken?: number;
 }) {
+  const styles = useStyles();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<LineChart | null>(null);
   const displayedRef = useRef<SchedulePoint[]>([]);
   const tweenRafRef = useRef<number | null>(null);
   const playRafRef = useRef<number | null>(null);
+  const [shown, setShown] = useState(false);
+  const [playing, setPlaying] = useState(false);
 
   // Mount chart once
   useEffect(() => {
@@ -42,9 +94,9 @@ export function TempScheduleChart({
     if (!el) return;
     const initial = tempPointsToSchedulePoints(tempPoints);
     displayedRef.current = initial;
-    const chart = new LineChart(el, {
+    const chart = new ScheduleLineChart(el, {
       preset: "molplot",
-      theme: "auto",
+      theme: "light",
       showLegend: false,
       series: [
         {
@@ -58,7 +110,7 @@ export function TempScheduleChart({
           id: CURSOR_SERIES,
           label: "playhead",
           mode: "lines+markers",
-          color: "#e11d48",
+          color: CURSOR_COLOR,
           width: 3,
           opacity: 1,
           // Hidden until Play schedule (empty → no mark)
@@ -66,18 +118,12 @@ export function TempScheduleChart({
         },
       ],
       xAxis: { label: "Step" },
-      yAxis: { label: "Temperature" },
+      // "~g": 300, not 300.000000, when every stage holds one temperature.
+      yAxis: { label: "Temperature", tickformat: "~g" },
     });
     chartRef.current = chart;
     // Soft entrance: host fades in after first embed
-    el.style.opacity = "0";
-    el.style.transform = "translateY(6px)";
-    el.style.transition =
-      "opacity 0.45s ease, transform 0.45s ease, box-shadow 0.35s ease";
-    void chart.ready().then(() => {
-      el.style.opacity = "1";
-      el.style.transform = "translateY(0)";
-    });
+    void chart.ready().then(() => setShown(true));
     return () => {
       if (tweenRafRef.current != null) cancelAnimationFrame(tweenRafRef.current);
       if (playRafRef.current != null) cancelAnimationFrame(playRafRef.current);
@@ -171,10 +217,7 @@ export function TempScheduleChart({
 
     const duration = Math.min(2800, Math.max(900, total * 180));
     const t0 = performance.now();
-    const host = hostRef.current;
-    if (host) {
-      host.style.boxShadow = "0 0 0 2px rgba(225, 29, 72, 0.35)";
-    }
+    setPlaying(true);
 
     const sampleAt = (s: number): SchedulePoint => {
       let remain = s * total;
@@ -202,7 +245,7 @@ export function TempScheduleChart({
       } else {
         window.setTimeout(() => {
           void chart.setSeries(CURSOR_SERIES, []);
-          if (host) host.style.boxShadow = "none";
+          setPlaying(false);
         }, 400);
         playRafRef.current = null;
       }
@@ -219,10 +262,12 @@ export function TempScheduleChart({
   return (
     <div
       ref={hostRef}
-      style={{
-        ...css.chartHost,
-        transition: "box-shadow 0.35s ease, border-color 0.35s ease",
-      }}
+      role="img"
+      className={mergeClasses(
+        styles.host,
+        shown && styles.shown,
+        playing && styles.playing,
+      )}
       aria-label="Temperature schedule (molplot)"
     />
   );

@@ -1,14 +1,7 @@
 name: test
 
-# Two tiers (`test / context` decides; see "CI and release" in README.md):
-#
-#   fast  a feature-branch push to MolCrafts: test / guards, test / typecheck,
-#         test / unit, test / workflows.
-#   full  every push to a fork (proven before its pull request), dev and
-#         master on MolCrafts, pull requests, tags and dispatches:
-#         + test / bundle.
-#
-# `test / result` is the one check branch rules require.
+# Build the development SDK once for all plugin checks. The release
+# workflow still installs from npm before building distribution assets.
 'on':
   push:
     branches:
@@ -34,10 +27,10 @@ jobs:
     permissions:
       contents: read
     name: test
-    uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+    uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@f545bed45f7b6314d81b926fdb7e819f040eeafd
 
-  # Manifest/package.json versions, molvis floors, OFFICIAL_PLUGINS roster,
-  # and ruff over the Python the Pyodide kernel runs. Nothing installs.
+  # Manifest/package.json versions, molvis floors, OFFICIAL_PLUGINS roster.
+  # Nothing installs.
   guards:
     name: test / guards
     needs: context
@@ -45,51 +38,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
         with:
           install: "false"
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
-      - run: uv tool install ruff
       - run: npm run check:manifests
       - run: npm run check:official-plugins
-      - run: npm run lint:py
 
-  typecheck:
-    name: test / typecheck
+  plugins:
+    name: test / plugins
     needs: context
     if: needs.context.outputs.skip-pr != 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
-      - run: npm run typecheck
-
-  # rstest for every plugin and the meta package, plus the kernel's pytest.
-  unit:
-    name: test / unit
-    needs: context
-    if: needs.context.outputs.skip-pr != 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
-      - run: uv pip install --system pytest
-      - run: npm test
-
-  # The Release assets: every plugin.js parses, and the Pyodide plugin ships
-  # its kernel runtime and wheels.
-  bundle:
-    name: test / bundle
-    needs: context
-    if: needs.context.outputs.skip-pr != 'true' && needs.context.outputs.tier == 'full'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
-      - run: npm run build
-      - run: npm run verify:bundle
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: MolCrafts/molvis
+          ref: dev
+          persist-credentials: false
+      - uses: ./.github/actions/setup-source
+      - run: npm run build:packages
+      - uses: actions/checkout@v7.0.1
+        with:
+          path: consumer
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: MolCrafts/molcrafts-playground
+          ref: dev
+          path: playground
+          persist-credentials: false
+      - run: npm ci
+        working-directory: playground
+      - name: Install the matching SDK and notebook packages
+        working-directory: consumer
+        run: |
+          npm install --no-save ../core ../stage ../plugin \
+            ../playground/packages/runtime ../playground/packages/notebook
+      - run: npm run check
+        working-directory: consumer
 
   # The workflows against the CI scheme: MolCrafts/molcrafts-ci/actions/check-workflows.
   workflow-policy:
@@ -101,11 +87,11 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/check-workflows@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - uses: MolCrafts/molcrafts-ci/actions/check-workflows@f545bed45f7b6314d81b926fdb7e819f040eeafd
 
   result:
     name: test / result
-    needs: [context, guards, typecheck, unit, bundle, workflow-policy]
+    needs: [context, guards, plugins, workflow-policy]
     if: always()
     runs-on: ubuntu-latest
     steps:

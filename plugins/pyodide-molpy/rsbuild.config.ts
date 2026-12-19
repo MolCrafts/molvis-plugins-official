@@ -1,10 +1,9 @@
 import { defineConfig } from "@rsbuild/core";
 import { createPluginRsbuildConfig } from "../../rsbuild.plugin-shared";
 
-/** Standalone pyodide-molpy package — needs kernel workers + piplite next to plugin.js. */
+/** pyodide-molpy: `plugin.js` plus the kernel's `kernel-worker.js` beside it. */
 export default defineConfig(
   createPluginRsbuildConfig({
-    injectStyles: true,
-    kernelRuntime: true,
+    kernelWorker: "./src/kernel_worker.ts",
   }),
 );

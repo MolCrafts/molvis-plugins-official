@@ -1,3 +1,9 @@
+import {
+  makeStyles,
+  Tab,
+  TabList,
+  tokens,
+} from "@fluentui/react-components";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generateLammpsEqInput } from "../generate/generate";
 import {
@@ -19,7 +25,6 @@ import { MinimizeStep } from "./steps/MinimizeStep";
 import { OutputStep } from "./steps/OutputStep";
 import { PreviewStep } from "./steps/PreviewStep";
 import { SettingsSection } from "./SettingsSection";
-import { css } from "./styles";
 
 const CATEGORIES = [
   { id: "system", label: "System" },
@@ -31,6 +36,37 @@ const CATEGORIES = [
   { id: "output", label: "Output" },
   { id: "preview", label: "Preview" },
 ] as const;
+
+const useStyles = makeStyles({
+  body: {
+    display: "flex",
+    width: "100%",
+    height: "min(72vh, 42rem)",
+    minHeight: 0,
+    overflow: "hidden",
+  },
+  rail: {
+    flexShrink: 0,
+    width: "148px",
+    overflowY: "auto",
+    paddingBlock: tokens.spacingVerticalS,
+    paddingInline: tokens.spacingHorizontalXS,
+    borderRight: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+  },
+  scroll: {
+    flex: 1,
+    minWidth: 0,
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+  },
+  page: {
+    width: "100%",
+    maxWidth: "680px",
+    boxSizing: "border-box",
+    paddingInline: tokens.spacingHorizontalXL,
+    paddingBottom: tokens.spacingVerticalXXL,
+  },
+});
 
 function loadDraft(storage: PluginStorage | null): LammpsEqConfig {
   if (!storage) return defaultConfig();
@@ -53,12 +89,13 @@ function downloadText(filename: string, text: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** Compact host-native settings surface: hairline navigation and one scroll area. */
+/** Compact host-native settings surface: section rail and one scroll area. */
 export function WizardDialog({
   storage,
 }: {
   storage: PluginStorage | null;
 }) {
+  const styles = useStyles();
   const [config, setConfig] = useState<LammpsEqConfig>(() => loadDraft(storage));
   const [activeId, setActiveId] = useState<string>(CATEGORIES[0].id);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -136,85 +173,82 @@ export function WizardDialog({
   const setInit = (init: typeof config.init) => persist({ ...config, init });
 
   // Scrim, Escape, focus trap and the title/close header belong to the host
-  // dialog shell (`api.dialogs`). This component renders body content only —
-  // it used to hand-roll all of that, in parallel with a second, subtly
-  // different implementation in the Alchemist plugin.
+  // dialog shell (`api.dialogs`). This component renders body content only.
   return (
-    <div style={css.bodyRow}>
-          <nav style={css.rail} aria-label="LAMMPS sections">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                style={css.railBtn(activeId === cat.id)}
-                aria-current={activeId === cat.id ? "true" : undefined}
-                onClick={() => scrollToCategory(cat.id)}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </nav>
+    <div className={styles.body}>
+      <TabList
+        vertical
+        size="small"
+        className={styles.rail}
+        aria-label="LAMMPS sections"
+        selectedValue={activeId}
+        onTabSelect={(_, data) => scrollToCategory(String(data.value))}
+      >
+        {CATEGORIES.map((cat) => (
+          <Tab key={cat.id} value={cat.id}>
+            {cat.label}
+          </Tab>
+        ))}
+      </TabList>
 
-          <div ref={scrollRef} style={css.scroll}>
-            <div style={css.page}>
-              <SystemSection value={config.init} onChange={setInit} />
-              <ForceFieldSection
-                value={config.init.forceField}
-                onChange={(forceField) =>
-                  setInit({ ...config.init, forceField })
-                }
-              />
-              <NeighborSection value={config.init} onChange={setInit} />
-              <ThermoSection value={config.init} onChange={setInit} />
+      <div ref={scrollRef} className={styles.scroll}>
+        <div className={styles.page}>
+          <SystemSection value={config.init} onChange={setInit} />
+          <ForceFieldSection
+            value={config.init.forceField}
+            onChange={(forceField) => setInit({ ...config.init, forceField })}
+          />
+          <NeighborSection value={config.init} onChange={setInit} />
+          <ThermoSection value={config.init} onChange={setInit} />
 
-              <SettingsSection
-                id="minimize"
-                title="Minimize"
-                description="Optional energy minimization before equilibration stages."
-              >
-                <MinimizeStep
-                  value={config.minimize}
-                  onChange={(minimize) => persist({ ...config, minimize })}
-                />
-              </SettingsSection>
+          <SettingsSection
+            id="minimize"
+            title="Minimize"
+            description="Optional energy minimization before equilibration stages."
+          >
+            <MinimizeStep
+              value={config.minimize}
+              onChange={(minimize) => persist({ ...config, minimize })}
+            />
+          </SettingsSection>
 
-              <SettingsSection
-                id="equilibration"
-                title="Equilibration"
-                description="Temperature schedule. Each control point ends a run segment."
-              >
-                <EquilibrationStep
-                  tempPoints={config.tempPoints}
-                  units={config.init.units}
-                  onChange={(tempPoints) => persist({ ...config, tempPoints })}
-                />
-              </SettingsSection>
+          <SettingsSection
+            id="equilibration"
+            title="Equilibration"
+            description="Temperature schedule. Each control point ends a run segment."
+          >
+            <EquilibrationStep
+              tempPoints={config.tempPoints}
+              units={config.init.units}
+              onChange={(tempPoints) => persist({ ...config, tempPoints })}
+            />
+          </SettingsSection>
 
-              <SettingsSection
-                id="output"
-                title="Output"
-                description="Dump, restart, and final write_data paths."
-              >
-                <OutputStep
-                  value={config.output}
-                  onChange={(output) => persist({ ...config, output })}
-                />
-              </SettingsSection>
+          <SettingsSection
+            id="output"
+            title="Output"
+            description="Dump, restart, and final write_data paths."
+          >
+            <OutputStep
+              value={config.output}
+              onChange={(output) => persist({ ...config, output })}
+            />
+          </SettingsSection>
 
-              <SettingsSection
-                id="preview"
-                title="Preview"
-                description="Generated classic LAMMPS input script."
-                last
-              >
-                <PreviewStep
-                  script={script}
-                  onCopy={() => void onCopy()}
-                  onDownload={() => downloadText(DEFAULT_SCRIPT_FILENAME, script)}
-                />
-              </SettingsSection>
+          <SettingsSection
+            id="preview"
+            title="Preview"
+            description="Generated classic LAMMPS input script."
+            last
+          >
+            <PreviewStep
+              script={script}
+              onCopy={() => void onCopy()}
+              onDownload={() => downloadText(DEFAULT_SCRIPT_FILENAME, script)}
+            />
+          </SettingsSection>
+        </div>
       </div>
     </div>
-  </div>
   );
 }

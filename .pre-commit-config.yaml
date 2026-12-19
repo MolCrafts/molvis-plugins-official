@@ -3,7 +3,7 @@
 # Run all: pre-commit run --all-files
 #
 # Same command as mol_project.build.check / release.yml: npm run check
-# (manifests + official roster + typecheck + lint:py + test + build + verify).
+# (manifests + official roster + typecheck + test + build + verify:bundle).
 
 repos:
   - repo: local

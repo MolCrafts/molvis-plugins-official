@@ -25,7 +25,7 @@ jobs:
     permissions:
       contents: read
     name: release
-    uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+    uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@f545bed45f7b6314d81b926fdb7e819f040eeafd
 
   build:
     name: release / build
@@ -34,13 +34,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
-      - run: uv tool install ruff && uv pip install --system pytest
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
+      # Includes verify:bundle, which fails if plugin.js, or kernel-worker.js
+      # where the build config has `kernelWorker`, is missing or imports anything.
       - run: npm run check
 
       # The host resolves a *flat* Release layout, so each package's dist/ is
       # copied top-level-only and its manifest entry loses the `dist/` prefix.
+      # That carries kernel-worker.js next to plugin.js for the collection
+      # (meta) and pyodide-molpy: the plugin loads it relative to its entry.
       # Sourcemaps and .DS_Store must not ship.
       - name: Stage flat release assets
         run: |

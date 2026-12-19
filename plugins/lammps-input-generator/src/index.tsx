@@ -1,7 +1,7 @@
 /**
  * LAMMPS input generator — MolVis page plugin.
  *
- * Domains: commands (wizard toolbar), settings (about), rpc (generate).
+ * Domains: commands (wizard toolbar), rpc (generate).
  */
 
 import { registerOpenWizard } from "./commands/open-wizard/register";

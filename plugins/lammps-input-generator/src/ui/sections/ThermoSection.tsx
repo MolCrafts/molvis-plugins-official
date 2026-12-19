@@ -1,7 +1,8 @@
 import type { InitConfig } from "../../model/types";
-import { SettingsRow, SettingsSection } from "../SettingsSection";
-import { Select, SelectItem } from "../Select";
-import { css } from "../styles";
+import { ChoiceField, IntField, TextField, useFormStyles } from "../form";
+import { SettingsSection } from "../SettingsSection";
+
+const THERMO_STYLES = ["custom", "one", "multi", "yaml"];
 
 export function ThermoSection({
   value,
@@ -10,6 +11,7 @@ export function ThermoSection({
   value: InitConfig;
   onChange: (next: InitConfig) => void;
 }) {
+  const form = useFormStyles();
   const [style, ...args] = value.thermoStyle.trim().split(/\s+/);
   const setStyle = (next: string) => onChange({
     ...value,
@@ -24,19 +26,27 @@ export function ThermoSection({
       title="Thermo"
       description="Thermodynamic output interval and style (thermo / thermo_style)."
     >
-      <div style={css.grid2}>
-        <label style={css.field}>
-          <span style={css.label}>Style</span>
-          <Select value={style || "custom"} onValueChange={setStyle} ariaLabel="Thermo style">
-            {["custom", "one", "multi", "yaml"].map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
-          </Select>
-        </label>
-        <label style={css.field}>
-          <span style={css.label}>Output every</span>
-          <input style={css.input} type="number" min={1} value={value.thermoEvery} onChange={(e) => onChange({ ...value, thermoEvery: Number(e.target.value) })} />
-        </label>
+      <div className={form.grid2}>
+        <ChoiceField
+          label="Style"
+          value={style || "custom"}
+          options={THERMO_STYLES}
+          onChange={setStyle}
+        />
+        <IntField
+          label="Output every"
+          min={1}
+          value={value.thermoEvery}
+          onChange={(thermoEvery) => onChange({ ...value, thermoEvery })}
+        />
       </div>
-      {style === "custom" ? <SettingsRow label="Keywords" stacked><input style={css.input} value={args.join(" ")} onChange={(e) => onChange({ ...value, thermoStyle: `custom ${e.target.value}` })} /></SettingsRow> : null}
+      {style === "custom" ? (
+        <TextField
+          label="Keywords"
+          value={args.join(" ")}
+          onChange={(keywords) => onChange({ ...value, thermoStyle: `custom ${keywords}` })}
+        />
+      ) : null}
     </SettingsSection>
   );
 }

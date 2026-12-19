@@ -1,6 +1,33 @@
-import { Button } from "@molcrafts/molvis-plugin/ui";
-import { Clipboard, Download } from "lucide-react";
-import { css } from "../styles";
+import {
+  Button,
+  makeStyles,
+  Text,
+  tokens,
+} from "@fluentui/react-components";
+
+const useStyles = makeStyles({
+  actions: {
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: tokens.spacingHorizontalXS,
+    marginBottom: tokens.spacingVerticalSNudge,
+  },
+  script: {
+    display: "block",
+    margin: 0,
+    padding: tokens.spacingHorizontalM,
+    maxHeight: "420px",
+    overflow: "auto",
+    borderRadius: tokens.borderRadiusMedium,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    backgroundColor: tokens.colorNeutralBackground3,
+    color: tokens.colorNeutralForeground1,
+    fontFamily: tokens.fontFamilyMonospace,
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase300,
+    whiteSpace: "pre",
+  },
+});
 
 export function PreviewStep({
   script,
@@ -11,17 +38,20 @@ export function PreviewStep({
   onCopy: () => void;
   onDownload: () => void;
 }) {
+  const styles = useStyles();
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 4, marginBottom: 6 }}>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={onCopy} aria-label="Copy script" title="Copy script">
-          <Clipboard />
+      <div className={styles.actions}>
+        <Button size="small" appearance="subtle" onClick={onCopy}>
+          Copy script
         </Button>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={onDownload} aria-label="Download in.eq" title="Download in.eq">
-          <Download />
+        <Button size="small" appearance="subtle" onClick={onDownload}>
+          Download in.eq
         </Button>
       </div>
-      <pre style={css.pre}>{script}</pre>
+      <Text as="pre" className={styles.script}>
+        {script}
+      </Text>
     </div>
   );
 }

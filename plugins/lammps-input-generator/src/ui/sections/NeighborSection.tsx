@@ -1,12 +1,27 @@
+import {
+  Caption1Strong,
+  Checkbox,
+  makeStyles,
+  tokens,
+} from "@fluentui/react-components";
 import type { InitConfig, NeighborStyle } from "../../model/types";
-import { SettingsRow, SettingsSection } from "../SettingsSection";
-import { Select, SelectItem } from "../Select";
-import { css } from "../styles";
-import { Checkbox } from "@molcrafts/molvis-plugin/ui";
+import { ChoiceField, IntField, NumberField, useFormStyles } from "../form";
+import { SettingsSection } from "../SettingsSection";
 
 const STYLES: NeighborStyle[] = ["bin", "nsq", "multi"];
 
+const useStyles = makeStyles({
+  toggles: {
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    gap: tokens.spacingVerticalXXS,
+  },
+});
+
 export function NeighborSection({ value, onChange }: { value: InitConfig; onChange: (next: InitConfig) => void }) {
+  const styles = useStyles();
+  const form = useFormStyles();
   const n = value.neighbor!;
   const set = <K extends keyof typeof n>(key: K, next: (typeof n)[K]) =>
     onChange({ ...value, neighbor: { ...n, [key]: next } });
@@ -19,40 +34,67 @@ export function NeighborSection({ value, onChange }: { value: InitConfig; onChan
       title="Neighbor list"
       description="Build method, skin distance, rebuild policy, and neighbor storage limits. LAMMPS defaults are shown explicitly."
     >
-      <div style={css.grid2}>
-        <label style={css.field}>
-          <span style={css.label}>Build style</span>
-          <Select value={n.style} onValueChange={(v) => set("style", v as NeighborStyle)} ariaLabel="Neighbor build style">
-            {STYLES.map((style) => <SelectItem key={style} value={style}>{style}</SelectItem>)}
-          </Select>
-        </label>
-        <label style={css.field}>
-          <span style={css.label}>Skin distance</span>
-          <input style={css.input} type="number" min={0} step="any" value={n.skin} onChange={(e) => set("skin", Number(e.target.value))} />
-        </label>
+      <div className={form.grid2}>
+        <ChoiceField
+          label="Build style"
+          value={n.style}
+          options={STYLES}
+          onChange={(v) => set("style", v as NeighborStyle)}
+        />
+        <NumberField
+          label="Skin distance"
+          min={0}
+          value={n.skin}
+          onChange={(raw) => set("skin", Number(raw))}
+        />
       </div>
 
-      <div style={css.subsection}>
-        <strong style={css.subsectionTitle}>Rebuild policy</strong>
-        <div style={css.grid3}>
-          <label style={css.field}><span style={css.label}>Every</span><input style={css.input} type="number" min={1} value={n.every} onChange={(e) => set("every", Number(e.target.value))} /></label>
-          <label style={css.field}><span style={css.label}>Delay</span><input style={css.input} type="number" min={0} value={n.delay} onChange={(e) => set("delay", Number(e.target.value))} /></label>
-          <div style={css.toggleStack}>
-            <label style={css.checkRow}><Checkbox checked={n.check} onCheckedChange={(checked) => set("check", checked === true)} /> Check displacement</label>
-            <label style={css.checkRow}><Checkbox checked={n.once} onCheckedChange={(checked) => set("once", checked === true)} /> Build once</label>
+      <div className={form.subsection}>
+        <Caption1Strong>Rebuild policy</Caption1Strong>
+        <div className={form.grid3}>
+          <IntField label="Every" min={1} value={n.every} onChange={(v) => set("every", v)} />
+          <IntField
+            label="Delay"
+            min={0}
+            value={n.delay}
+            onChange={(v) => set("delay", v)}
+            validationMessage={
+              delayInvalid ? "Delay must be a non-negative multiple of Every." : undefined
+            }
+          />
+          <div className={styles.toggles}>
+            <Checkbox
+              label="Check displacement"
+              checked={n.check}
+              onChange={(_, data) => set("check", data.checked === true)}
+            />
+            <Checkbox
+              label="Build once"
+              checked={n.once}
+              onChange={(_, data) => set("once", data.checked === true)}
+            />
           </div>
         </div>
-        {delayInvalid ? <p style={css.error}>Delay must be a non-negative multiple of Every.</p> : null}
       </div>
 
-      <div style={css.subsection}>
-        <strong style={css.subsectionTitle}>Storage & bins</strong>
-        <div style={css.grid3}>
-          <label style={css.field}><span style={css.label}>Page</span><input style={css.input} type="number" min={1} value={n.page} onChange={(e) => set("page", Number(e.target.value))} /></label>
-          <label style={css.field}><span style={css.label}>One</span><input style={css.input} type="number" min={1} value={n.one} onChange={(e) => set("one", Number(e.target.value))} /></label>
-          <label style={css.field}><span style={css.label}>Bin size (0 = auto)</span><input style={css.input} type="number" min={0} step="any" value={n.binsize} onChange={(e) => set("binsize", Number(e.target.value))} /></label>
+      <div className={form.subsection}>
+        <Caption1Strong>Storage & bins</Caption1Strong>
+        <div className={form.grid3}>
+          <IntField
+            label="Page"
+            min={1}
+            value={n.page}
+            onChange={(v) => set("page", v)}
+            validationMessage={pageInvalid ? "Page must be at least 10 × One." : undefined}
+          />
+          <IntField label="One" min={1} value={n.one} onChange={(v) => set("one", v)} />
+          <NumberField
+            label="Bin size (0 = auto)"
+            min={0}
+            value={n.binsize}
+            onChange={(raw) => set("binsize", Number(raw))}
+          />
         </div>
-        {pageInvalid ? <p style={css.error}>Page must be at least 10 × One.</p> : null}
       </div>
     </SettingsSection>
   );
