@@ -1,0 +1,28 @@
+# The checks of this repository: MolCrafts/molcrafts-ci/docs/ci.md.
+[tools]
+python = "3.12"
+node = "22"
+
+# Versions, molvis floors and the OFFICIAL_PLUGINS roster. Installs nothing.
+[check.guards]
+paths = ["src/*", "plugins/*", "*.json"]
+run = ["npm run check:manifests", "npm run check:official-plugins"]
+
+[check.typecheck]
+paths = ["src/*", "plugins/*", "*.json", "*.ts"]
+run = ["npm install", "npm run typecheck"]
+
+# rstest for every plugin and the meta package, plus the kernel's pytest.
+[check.test]
+paths = ["src/*", "plugins/*", "*.json", "*.ts"]
+run = ["npm install", "uv run --no-project --with pytest npm test"]
+
+# The Release assets: every plugin.js parses, and the Pyodide plugin ships its
+# kernel runtime and wheels.
+[check.bundle]
+stage = "master"
+run = ["npm install", "npm run build", "npm run verify:bundle"]
+
+[check.lint]
+stage = "master"
+run = "uvx pre-commit run --all-files --show-diff-on-failure"

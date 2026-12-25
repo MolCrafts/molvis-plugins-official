@@ -1,16 +1,35 @@
-# Local gates that must match CI (.github/workflows/test.yml).
-# Install: pip install pre-commit && pre-commit install
-# Run all: pre-commit run --all-files
-#
-# Same command as mol_project.build.check / release.yml: npm run check
-# (manifests + official roster + typecheck + lint:py + test + build + verify).
+# On commit: the staged files. On push: the pushed files, then the checks of
+# .github/ci.toml that the push affects. master tests everything.
+
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit, pre-push]
 
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ['--maxkb=1024']
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-json
+
+  # The Python that the Pyodide kernel runs, as `npm run lint:py`.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.0
+    hooks:
+      - id: ruff-check
+        files: ^plugins/pyodide-molpy/(src|tests)/py/
+
   - repo: local
     hooks:
-      - id: check
-        name: npm run check
-        entry: bash -c 'npm run check'
+      - id: molci
+        name: molci push
+        entry: molci push
         language: system
         pass_filenames: false
         always_run: true
+        verbose: true
+        stages: [pre-push]
