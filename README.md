@@ -86,7 +86,7 @@ this repository it is skipped, which counts as passed.
 
 `release.yml` runs `npm run check` and stages the assets as a workflow
 artifact; `workflow_dispatch` is a dry run. A `v*` tag on MolCrafts also uploads
-them to the GitHub Release, the target declared in `.github/release.toml`.
+them to the GitHub Release.
 
 ```bash
 git tag v0.6.0
