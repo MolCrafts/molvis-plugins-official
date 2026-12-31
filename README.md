@@ -69,24 +69,23 @@ tag; there is no local packaging step.
 
 ## CI and release
 
-Each workflow's first job, `<file> / context`, runs
-`MolCrafts/molcrafts-ci/actions/ci-context@master`, which decides the tier,
-upstream-only gating and pull-request dedup; the other jobs read its outputs.
-The fast tier runs on a feature-branch push to
-MolCrafts; the full tier on every push to a fork (so a branch is proven before
-its pull request), on dev, master and main on MolCrafts, and on pull requests,
-tags and dispatches.
+Install the hooks once per clone, and `molci` once per machine:
 
-| workflow | fast tier | full tier | upstream only |
-|---|---|---|---|
-| `lint.yml` | `lint / guards` (manifests, roster, ruff), `lint / typecheck`, `lint / workflows` (MolCrafts/molcrafts-ci/actions/check-workflows) | same | — |
-| `test.yml` | `test / context`, `test / unit` (rstest + kernel pytest) | + `test / bundle` (build + `verify:bundle`) | — |
-| `release.yml` | — | — | `release / build` stages the assets as a workflow artifact; a `v*` tag on MolCrafts (`publish`): `release / assets` uploads them to the GitHub Release; `workflow_dispatch` is a dry run anywhere |
+```bash
+uv tool install "molcrafts-ci @ git+https://github.com/MolCrafts/molcrafts-ci@v1"
+uvx pre-commit install
+```
 
-A pull request inside a fork runs only the context jobs: its push already ran the full tier. Setup
-is `MolCrafts/molcrafts-ci/actions/setup-{node,python}@master`.
-`.pre-commit-config.yaml` runs `npm run check`, the union of all
-of the above.
+A commit checks its own files. A push runs every check of `.github/ci.toml` that
+it can break, to the end. GitHub repeats all of them on Linux, for a pull
+request into `master` or from a fork. The scheme is described in
+[molcrafts-ci](https://github.com/MolCrafts/molcrafts-ci/blob/dev/docs/ci.md).
+`test / result` is the one check branch rules require; on a pull request from
+this repository it is skipped, which counts as passed.
+
+`release.yml` runs `npm run check` and stages the assets as a workflow
+artifact; `workflow_dispatch` is a dry run. A `v*` tag on MolCrafts also uploads
+them to the GitHub Release.
 
 ```bash
 git tag v0.6.0

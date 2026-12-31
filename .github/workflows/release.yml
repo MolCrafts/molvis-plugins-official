@@ -1,13 +1,14 @@
 name: release
 
 # `release / build` runs the checks, builds every plugin and stages the flat
-# assets as a workflow artifact. A `v*` tag on MolCrafts (`publish`) then
+# assets as a workflow artifact. A `v*` tag on MolCrafts then
 # uploads them to the GitHub Release that jsDelivr serves (`release / assets`).
 # workflow_dispatch is a dry run anywhere: same gates and staging, no upload.
-on:
+'on':
   push:
-    tags: ["v*"]
-  workflow_dispatch:
+    tags:
+    - v*
+  workflow_dispatch: null
 
 permissions:
   contents: read
@@ -18,29 +19,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Where this run happens, decided once: MolCrafts/molcrafts-ci/actions/ci-context.
-  context:
-    name: release / context
+  # On a tag: it is the version, it is on master, and the checks passed there.
+  guard:
+    name: release / guard
     runs-on: ubuntu-latest
-    outputs:
-      tier: ${{ steps.context.outputs.tier }}
-      upstream: ${{ steps.context.outputs.upstream }}
-      integration: ${{ steps.context.outputs.integration }}
-      skip-pr: ${{ steps.context.outputs.skip-pr }}
-      publish: ${{ steps.context.outputs.publish }}
+    permissions:
+      contents: read
+      actions: read
     steps:
-      - id: context
-        uses: MolCrafts/molcrafts-ci/actions/ci-context@master
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: MolCrafts/molcrafts-ci/actions/setup-molci@v1
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: molci release-ready --version "$(node -p 'require("./package.json").version')"
 
   build:
     name: release / build
-    needs: context
-    if: github.event_name == 'workflow_dispatch' || needs.context.outputs.upstream == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@master
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@master
+      - uses: actions/checkout@v7.0.1
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@v1
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@v1
       - run: uv tool install ruff && uv pip install --system pytest
       - run: npm run check
 
@@ -70,23 +71,21 @@ jobs:
             (cd "$dir" && zip -qr "../${name}.zip" .)
           done
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-assets
           path: release-assets/
           if-no-files-found: error
 
-
   assets:
     name: release / assets
-    needs: [context, build]
-    # A `v*` tag on MolCrafts, and nothing else: actions/ci-context decides.
-    if: needs.context.outputs.publish == 'true'
+    needs: [guard, build]
+    if: github.event_name == 'push' && github.repository_owner == 'MolCrafts'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: release-assets
           path: release-assets/
