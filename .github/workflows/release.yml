@@ -39,7 +39,7 @@ jobs:
     name: release / build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
       - uses: MolCrafts/molcrafts-ci/actions/setup-node@v1
       - uses: MolCrafts/molcrafts-ci/actions/setup-python@v1
       - run: uv tool install ruff && uv pip install --system pytest
@@ -71,7 +71,7 @@ jobs:
             (cd "$dir" && zip -qr "../${name}.zip" .)
           done
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-assets
           path: release-assets/
@@ -85,7 +85,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: release-assets
           path: release-assets/
